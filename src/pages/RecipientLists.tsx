@@ -89,7 +89,9 @@ export default function RecipientLists() {
             )}
 
             <Sheet open={open} onOpenChange={(o) => !o && navigate(base)}>
-                <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+                <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl"
+                              // An existing list opens to read; don't focus a field (and pop up the phone keyboard).
+                              onOpenAutoFocus={(e) => !isNew && e.preventDefault()}>
                     {isNew ? (
                         <NewList onCreated={(id) => navigate(`${base}/${id}`, {replace: true})}/>
                     ) : selected ? (

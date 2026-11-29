@@ -113,15 +113,15 @@ export function VisualEditor({initialHtml, onChange, toolbarExtra, className}: V
 
     return (
         <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg border", className)}>
-            <div className="flex flex-wrap items-center gap-0.5 border-b bg-card px-1.5 py-1" role="toolbar" aria-label="Formatting">
+            <div className="flex items-center gap-0.5 overflow-x-auto border-b bg-card px-1.5 py-1 [scrollbar-width:none]" role="toolbar" aria-label="Formatting">
                 {tools.map((t) => (
                     <button key={t.label} type="button" title={t.label} aria-label={t.label}
                             onMouseDown={(e) => e.preventDefault()} onClick={t.run}
-                            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-sunken hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:h-4 [&_svg]:w-4">
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-sunken hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:h-4 [&_svg]:w-4">
                         {t.icon}
                     </button>
                 ))}
-                {toolbarExtra && <span className="ml-auto">{toolbarExtra(insert)}</span>}
+                {toolbarExtra && <span className="ml-auto shrink-0 pl-1">{toolbarExtra(insert)}</span>}
             </div>
             <iframe ref={frame} title="Email editor" sandbox="allow-same-origin" className="min-h-0 w-full flex-1 bg-white"/>
         </div>
