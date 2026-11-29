@@ -127,6 +127,19 @@ Owner-only access is enforced in the database, not only in the menu. For editors
 
 Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gmail-sending-for-investor-updates). Until it's done, the composer works but shows that sending isn't set up.
 
+### Writing the update with Claude
+
+The repo includes a Claude skill, `.claude/skills/investor-update/`, for writing and polishing monthly investor updates for a pre-seed company. It's a framework adapted from Squadra Ventures' investor-update checklist, without the sales KPIs a pre-seed company doesn't have yet. It works in steps:
+
+1. Carries over last month's numbers, commitments and open asks.
+2. Asks for this month's input one block at a time: numbers, product, end users, wins, challenges, next month, asks.
+3. Runs a confidentiality check.
+4. Returns a subject and email HTML that you paste into the composer's **HTML** tab.
+
+To polish a draft you've already written, paste the draft and ask Claude to polish it.
+
+Your company's name, one-liner, links and any extra confidentiality rules go in `.claude/skills/investor-update/company.md`. Copy it from `company.example.md`. The file is git-ignored, so company details stay out of this public repo. Claude Code picks the skill up automatically when you work in this repo.
+
 ### Privacy policy and terms
 
 The app has a public **privacy policy** (`/privacy`) and **terms of service** (`/terms`). Both open without signing in, and they're linked from the sign-in page and the bottom of the sidebar. They're generic templates written for what this app does. They cover Google sign-in, the Gmail send-only permission and the statement Google requires about how data from its APIs is used (the "Limited Use" requirements), what's stored, who can see it, and the service providers. Have them reviewed before you rely on them.
