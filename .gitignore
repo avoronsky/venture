@@ -5,3 +5,6 @@ dist/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+
+# Company details for the investor-update skill (kept private)
+.claude/skills/investor-update/company.md
