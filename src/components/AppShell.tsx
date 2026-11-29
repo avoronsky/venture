@@ -191,12 +191,16 @@ function SidebarContents({onNavigate, onNewRound}: {onNavigate?: () => void; onN
                         </div>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                        <NavLink to={`/o/${current.org.id}/updates`} className={navItem} onClick={onNavigate}>
-                            <Mail className="h-4 w-4"/>Investor updates
-                        </NavLink>
-                        <NavLink to={`/o/${current.org.id}/lists`} className={navItem} onClick={onNavigate}>
-                            <ListChecks className="h-4 w-4"/>Recipient lists
-                        </NavLink>
+                        {current.isOwner && (
+                            <>
+                                <NavLink to={`/o/${current.org.id}/updates`} className={navItem} onClick={onNavigate}>
+                                    <Mail className="h-4 w-4"/>Investor updates
+                                </NavLink>
+                                <NavLink to={`/o/${current.org.id}/lists`} className={navItem} onClick={onNavigate}>
+                                    <ListChecks className="h-4 w-4"/>Recipient lists
+                                </NavLink>
+                            </>
+                        )}
                         <NavLink to={`/o/${current.org.id}/settings`} className={navItem} onClick={onNavigate}>
                             <Users className="h-4 w-4"/>People & settings
                         </NavLink>
