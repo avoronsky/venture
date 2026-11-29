@@ -87,14 +87,14 @@ All of these rules are enforced in the database with row level security, not onl
 
 ### Investor updates
 
-**Investor updates** in the sidebar is for the regular email you send the people backing you. Write it here, send it from your own Gmail, and keep a record of every update and who got it.
+**Investor updates** in the sidebar (owners only) is for the regular email you send the people backing you. Write it here, send it from your own Gmail, and keep a record of every update and who got it.
 
 - **Recipient lists.** **Recipient lists** holds named lists, such as *Current investors* or *Warm prospects*. Add people from your pipelines (by default, contacts at investors that committed or closed; any stage and round can be picked) or paste addresses. A pasted line can be `ann@fund.vc`, `Ann Lee <ann@fund.vc>`, or a spreadsheet row with name, firm and email.
 - **Composer.** Write the update the way it looks, paste it from Google Docs or Word, or edit the HTML directly. A live preview shows the email as one chosen person on the list will get it, at desktop or phone width. New updates start from a template with the usual sections: TL;DR, key numbers, highlights, challenges, and how investors can help. Drafts save as you type.
 - **Personal emails.** Each person gets their own email. Nobody sees the other recipients. `{{first_name}}`, `{{name}}`, `{{firm}}` and `{{email}}` are filled in for each person. Text after a `|` is used when a value is empty, for example `Hi {{first_name|there}},`. The composer warns about misspelled fields and fields that are empty for someone on the list.
 - **Sent from your Gmail.** **Send me a test** sends the update to your own inbox first. **Send** asks Google for permission to send email as you; this is a popup, the first time in each session. The emails then go out through the Gmail API. They appear in your Gmail **Sent** folder, and replies come back to you.
 - **History.** Every sent update keeps its subject and content, the list it went to, the address it was sent from, and who received it. You can open any recipient to see exactly what they got. If an email fails, or the tab closes partway through, **Retry** sends only to the people who haven't received it. **Start the next update from this one** copies the update into a new draft.
-- **Who can do what.** Editors and owners manage lists, write and send updates. Viewers can read the lists and the history. Only owners can delete a sent update from the history. Once an update starts sending, the database doesn't let anyone change it.
+- **Owners only.** Investor updates and recipient lists are for organization owners. Editors and viewers don't see them in the menu, and the database returns nothing to them and refuses to send for them.
 
 The app never stores a Google token. Google gives the open tab a key that lasts about an hour and can only send email. It is kept in memory, and disconnecting revokes it.
 
