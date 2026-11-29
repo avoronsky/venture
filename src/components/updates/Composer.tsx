@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link, useNavigate} from "react-router-dom";
 import {AlertTriangle, Braces, Check, Code2, Eye, FlaskConical, Loader2, Monitor, PenLine, Send, Smartphone, Trash2} from "lucide-react";
 import {toast} from "sonner";
@@ -31,6 +31,8 @@ import {cn} from "@/lib/utils";
 
 const SAMPLE: RecipientFields = {email: "ann@example.com", name: "Ann Lee", firm: "Example Capital"};
 const NO_LIST = "none";
+/** Editor and preview: tall enough to write in, leaving room for the sticky bar. */
+const PANE_HEIGHT = "h-[60svh] min-h-[380px] xl:h-[64svh]";
 
 type Saved = Pick<InvestorUpdate, "subject" | "body_html" | "list_id">;
 
@@ -144,10 +146,10 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
         await runner.run({id: update.id, subject, body_html: html}, sender);
     };
 
-    const placeholderMenu = (insert: (text: string) => void, label = "Personalize") => (
+    const placeholderMenu = (insert: (text: string) => void, trigger?: ReactNode) => (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm"><Braces/>{label}</Button>
+                {trigger ?? <Button variant="ghost" size="sm" className="shrink-0" title="Insert a personal field"><Braces/><span className="hidden sm:inline">Personalize</span></Button>}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
@@ -175,10 +177,10 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     };
 
     return (
-        <div className="flex flex-col gap-5">
-            {/* Recipients and subject */}
-            <div className="grid gap-4 rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
-                <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-4 sm:gap-5">
+            {/* Recipients and subject: same label, control and hint rows in both columns so they line up */}
+            <div className="grid gap-x-4 gap-y-4 rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label htmlFor="update-list" className="text-xs text-muted-foreground">To</Label>
                     <Select value={listId ?? NO_LIST} onValueChange={(v) => setListId(v === NO_LIST ? null : v)}>
                         <SelectTrigger id="update-list"><SelectValue placeholder="Choose a list"/></SelectTrigger>
@@ -189,44 +191,58 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                             ))}
                         </SelectContent>
                     </Select>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="min-h-4 text-xs text-muted-foreground">
                         {list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
                         <Link to={`/o/${org.id}/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
                             {lists.length ? "Edit lists" : "Create one"}
                         </Link>
                     </span>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                        <Label htmlFor="update-subject" className="text-xs text-muted-foreground">Subject</Label>
-                        {placeholderMenu((t) => setSubject((s) => s + t), "Add name")}
+                <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label htmlFor="update-subject" className="text-xs text-muted-foreground">Subject</Label>
+                    <div className="relative">
+                        <Input id="update-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)}
+                               placeholder="Investor update · November 2026" className="pr-10"/>
+                        <span className="absolute inset-y-0 right-1 flex items-center">
+                            {placeholderMenu((t) => setSubject((s) => s + t),
+                                <Button variant="ghost" size="icon" className="h-7 w-7" title="Add a personal field, like the first name" aria-label="Add a personal field to the subject"><Braces/></Button>)}
+                        </span>
                     </div>
-                    <Input id="update-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)}
-                           placeholder="Investor update · November 2026"/>
-                    {subject !== renderedSubject && <span className="truncate text-xs text-muted-foreground">Arrives as: {renderedSubject}</span>}
+                    {/* An empty line on wide screens keeps both columns the same height */}
+                    <span className={cn("min-h-4 truncate text-xs text-muted-foreground", subject === renderedSubject && "hidden md:block")}>
+                        {subject !== renderedSubject ? <>Arrives as: {renderedSubject}</> : "\u00a0"}
+                    </span>
                 </div>
             </div>
 
-            {/* Small screens: one pane at a time */}
-            <div className="lg:hidden">
-                <Segmented label="Show" value={pane} onChange={setPane}
-                           options={[{value: "edit", label: <><PenLine/>Write</>}, {value: "preview", label: <><Eye/>Preview</>}]}/>
+            {/* Below xl: one pane at a time, chosen with one control. From xl: editor and preview side by side. */}
+            <div className="flex items-center justify-between gap-2 xl:hidden">
+                <Segmented label="Show" value={pane === "preview" ? "preview" : mode} onChange={(v) => {
+                    if (v === "preview") return setPane("preview");
+                    setPane("edit");
+                    if (v !== mode) switchMode(v);
+                }} options={[
+                    {value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
+                    {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"},
+                    {value: "preview", label: <><Eye/>Preview</>, title: "See it as a recipient will"},
+                ]}/>
+                <SaveIndicator state={saveState}/>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid gap-5 xl:grid-cols-2">
                 {/* Editor */}
-                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "edit" && "hidden lg:flex")} aria-label="Editor">
-                    <div className="flex h-8 items-center justify-between gap-2">
+                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "edit" && "hidden xl:flex")} aria-label="Editor">
+                    <div className="hidden h-8 items-center justify-between gap-2 xl:flex">
                         <Segmented label="Editor" value={mode} onChange={switchMode}
                                    options={[{value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
                                        {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"}]}/>
                         <SaveIndicator state={saveState}/>
                     </div>
                     {mode === "visual" ? (
-                        <VisualEditor key={`${update.id}:${visualKey}`} initialHtml={html} onChange={setHtml} className="h-[68svh] min-h-[420px]"
+                        <VisualEditor key={`${update.id}:${visualKey}`} initialHtml={html} onChange={setHtml} className={PANE_HEIGHT}
                                       toolbarExtra={(insert) => placeholderMenu(insert)}/>
                     ) : (
-                        <div className="flex h-[68svh] min-h-[420px] flex-col overflow-hidden rounded-lg border">
+                        <div className={cn("flex flex-col overflow-hidden rounded-lg border", PANE_HEIGHT)}>
                             <div className="flex items-center justify-end border-b bg-card px-1.5 py-1">{placeholderMenu(insertIntoHtml)}</div>
                             <Textarea ref={htmlArea} value={html} onChange={(e) => setHtml(e.target.value)} spellCheck={false}
                                       aria-label="HTML source"
@@ -236,12 +252,12 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                 </section>
 
                 {/* Preview */}
-                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "preview" && "hidden lg:flex")} aria-label="Preview">
+                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "preview" && "hidden xl:flex")} aria-label="Preview">
                     <div className="flex h-8 items-center justify-between gap-2">
                         {members.length > 0 ? (
                             <Select value={previewAs.email} onValueChange={setPreviewEmail}>
-                                <SelectTrigger className="h-8 w-auto max-w-[60%] gap-1.5 text-[13px]" aria-label="Preview as">
-                                    <span className="text-muted-foreground">As</span><SelectValue/>
+                                <SelectTrigger className="h-8 w-auto min-w-0 max-w-[70%] gap-1.5 text-[13px]" aria-label="Preview as">
+                                    <span className="shrink-0 text-muted-foreground">As</span><SelectValue/>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {members.map((m) => <SelectItem key={m.id} value={m.email}>{m.name || m.email}{m.firm && ` · ${m.firm}`}</SelectItem>)}
@@ -251,8 +267,8 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                         <Segmented label="Preview width" value={width} onChange={setWidth}
                                    options={[{value: "desktop", label: <Monitor/>, title: "Desktop"}, {value: "mobile", label: <Smartphone/>, title: "Phone"}]}/>
                     </div>
-                    <div className="flex h-[68svh] min-h-[420px] flex-col overflow-hidden rounded-lg border">
-                        <div className="border-b bg-card px-3 py-2 text-[13px]">
+                    <div className={cn("flex flex-col overflow-hidden rounded-lg border", PANE_HEIGHT)}>
+                        <div className="border-b bg-card px-3 py-2 text-[13px] [overflow-wrap:anywhere]">
                             <span className="text-muted-foreground">Subject: </span><span className="font-medium">{renderedSubject || "(no subject)"}</span>
                         </div>
                         <EmailPreview html={renderedHtml} narrow={width === "mobile"} className="min-h-0 flex-1 rounded-none border-0"/>
@@ -275,29 +291,34 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                 </div>
             )}
 
-            {runner.progress ? (
-                <SendProgressBar {...runner.progress}/>
-            ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <DeleteDraft onConfirm={async () => {
-                            await remove.mutateAsync(update.id);
-                            navigate(`/o/${org.id}/updates`, {replace: true});
-                        }}/>
-                        <GmailAccount/>
+            {/* Stays at the bottom of the screen, so Send is always in reach. */}
+            <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+                {runner.progress ? (
+                    <SendProgressBar {...runner.progress}/>
+                ) : (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+                            <GmailAccount/>
+                            <DeleteDraft onConfirm={async () => {
+                                await remove.mutateAsync(update.id);
+                                navigate(`/o/${org.id}/updates`, {replace: true});
+                            }}/>
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-1.5 sm:items-end">
+                            <div className="grid grid-cols-2 gap-2 sm:flex">
+                                <Button variant="outline" onClick={sendTest} disabled={!gmail.configured || testing || !html.trim()}
+                                        title="Send this version to your own inbox, personalized as in the preview">
+                                    {testing ? <Loader2 className="animate-spin"/> : <FlaskConical/>}<span className="sm:hidden">Test</span><span className="hidden sm:inline">Send me a test</span>
+                                </Button>
+                                <Button onClick={askToSend} disabled={!gmail.configured || problems.length > 0 || gmail.connecting}>
+                                    <Send/>Send to {members.length || "…"}
+                                </Button>
+                            </div>
+                            {problems.length > 0 && <span className="text-xs text-muted-foreground">{problems[0]}</span>}
+                        </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        {problems.length > 0 && <span className="text-sm text-muted-foreground">{problems[0]}</span>}
-                        <Button variant="outline" onClick={sendTest} disabled={!gmail.configured || testing || !html.trim()}
-                                title="Send this version to your own inbox, personalized as in the preview">
-                            {testing ? <Loader2 className="animate-spin"/> : <FlaskConical/>}Send me a test
-                        </Button>
-                        <Button onClick={askToSend} disabled={!gmail.configured || problems.length > 0 || gmail.connecting}>
-                            <Send/>Send to {members.length || "…"}
-                        </Button>
-                    </div>
-                </div>
-            )}
+                )}
+            </div>
 
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialogContent>
