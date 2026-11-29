@@ -184,18 +184,22 @@ Don't edit the schema file once a project has run it. Add a new file to `supabas
 
 ### Run migrations automatically (optional)
 
-`.github/workflows/migrate.yml` runs `supabase db push` whenever files in `supabase/migrations/` change on `main`. It applies only the files the project hasn't run yet. It does nothing until you add:
+`.github/workflows/migrate.yml` runs `supabase db push` whenever files in `supabase/migrations/` change on `main`. It applies only the files the database hasn't run yet. It does nothing until you add one secret:
 
-- the variable `SUPABASE_PROJECT_ID`: the project ref
-- the secret `SUPABASE_ACCESS_TOKEN`: create one at supabase.com/dashboard/account/tokens
-- the secret `SUPABASE_DB_PASSWORD`
+- `SUPABASE_DB_URL`: in Supabase, click **Connect** and copy the **Session pooler** connection string, then put your database password in it. If the password has characters like `@`, `:`, `/`, `#` or `%`, URL-encode them.
 
-If your database was set up by hand in the SQL Editor, first tell the CLI that the schema is already in place, or the first push will try to create everything again and fail:
+Use the session pooler, not the direct connection. The direct address, `db.<ref>.supabase.co`, is IPv6 only, and GitHub's runners can't reach it.
 
-```sh
-supabase link --project-ref <ref>
-supabase migration repair --status applied 20261031200000
+If your database was set up by hand in the SQL Editor, first record the migrations it already has. Otherwise the first push tries to create everything again and fails. Run this in the SQL Editor, listing the versions already applied:
+
+```sql
+create schema if not exists supabase_migrations;
+create table if not exists supabase_migrations.schema_migrations (version text not null primary key, statements text[], name text);
+insert into supabase_migrations.schema_migrations (version, name) values ('20261031200000', 'schema')
+on conflict (version) do nothing;
 ```
+
+That table must not list versions that have no file in `supabase/migrations/`.
 
 ## Run it locally
 
