@@ -77,7 +77,7 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
                 </div>
             )}
 
-            <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm md:grid-cols-4">
                 <Fact label="To">{update.list_name ?? "—"}</Fact>
                 <Fact label="From">{update.sender_email ?? "—"}</Fact>
                 <Fact label="Sent">{when(update.sent_at) || "Not yet"}</Fact>
@@ -94,7 +94,7 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
                     ) : isPending ? (
                         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground"/>
                     ) : (
-                        <div className="max-h-[68svh] overflow-y-auto rounded-lg border bg-card">
+                        <div className="max-h-[50svh] overflow-y-auto rounded-lg border bg-card lg:max-h-[64svh]">
                             <Table>
                                 <TableHeader>
                                     <TableRow><TableHead>Person</TableHead><TableHead className="text-right">Status</TableHead></TableRow>
@@ -122,8 +122,8 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
                     <div className="flex h-8 items-center justify-between gap-2">
                         {deliveries.length > 0 ? (
                             <Select value={previewAs.email} onValueChange={setPreviewEmail}>
-                                <SelectTrigger className="h-8 w-auto max-w-[60%] gap-1.5 text-[13px]" aria-label="Show as received by">
-                                    <span className="text-muted-foreground">As</span><SelectValue/>
+                                <SelectTrigger className="h-8 w-auto min-w-0 max-w-[70%] gap-1.5 text-[13px]" aria-label="Show as received by">
+                                    <span className="shrink-0 text-muted-foreground">As</span><SelectValue/>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {deliveries.map((d) => <SelectItem key={d.id} value={d.email}>{d.name || d.email}</SelectItem>)}
@@ -133,8 +133,8 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
                         <Segmented label="Preview width" value={width} onChange={setWidth}
                                    options={[{value: "desktop", label: <Monitor/>, title: "Desktop"}, {value: "mobile", label: <Smartphone/>, title: "Phone"}]}/>
                     </div>
-                    <div className="flex h-[68svh] min-h-[420px] flex-col overflow-hidden rounded-lg border">
-                        <div className="border-b bg-card px-3 py-2 text-[13px]">
+                    <div className="flex h-[60svh] min-h-[380px] flex-col overflow-hidden rounded-lg border lg:h-[64svh]">
+                        <div className="border-b bg-card px-3 py-2 text-[13px] [overflow-wrap:anywhere]">
                             <span className="text-muted-foreground">Subject: </span>
                             <span className="font-medium">{renderTemplate(update.subject, previewAs)}</span>
                         </div>
@@ -143,7 +143,7 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
                 </section>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 {isOwner && update.status !== "draft" ? (
                     <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2/>Delete from history</Button>
                 ) : <span/>}
