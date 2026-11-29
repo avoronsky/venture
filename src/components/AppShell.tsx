@@ -238,6 +238,10 @@ function SidebarContents({onNavigate, onNewRound}: {onNavigate?: () => void; onN
                         <LogOut className="h-4 w-4"/>
                     </Button>
                 </div>
+                <div className="flex gap-3 px-1 text-xs text-muted-foreground">
+                    <Link to="/privacy" className="hover:text-foreground" onClick={onNavigate}>Privacy</Link>
+                    <Link to="/terms" className="hover:text-foreground" onClick={onNavigate}>Terms</Link>
+                </div>
             </div>
         </div>
     );
