@@ -32,6 +32,6 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
-      # Applies only the migrations the database hasn't run yet.
+      # Applies only the migrations the database hasn't run yet. --yes: CI has no terminal to confirm in.
       - if: steps.setup.outputs.ready == 'true'
-        run: supabase db push --remote="$SUPABASE_DB_URL"
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
