@@ -7,6 +7,7 @@ import {TooltipProvider} from "@/components/ui/tooltip";
 import {AuthProvider} from "@/hooks/useAuth";
 import {ProtectedRoute} from "@/components/ProtectedRoute";
 import {OrgRoute} from "@/components/OrgRoute";
+import {OwnerOnly} from "@/components/OwnerOnly";
 import {LegacyInvestorRedirect, RoundIndex, RoundRoute} from "@/components/RoundRoute";
 import {FullPageSpinner} from "@/components/FullPageSpinner";
 import {SetupRequired} from "@/pages/SetupRequired";
@@ -53,11 +54,11 @@ function App() {
                                             <Route path="investors/:investorId" element={<Pipeline/>}/>
                                         </Route>
                                         <Route path="investors/:investorId" element={<LegacyInvestorRedirect/>}/>
-                                        {/* Investor updates: drafts, sent history, and recipient lists */}
-                                        <Route path="updates" element={<Updates/>}/>
-                                        <Route path="updates/:updateId" element={<UpdatePage/>}/>
-                                        <Route path="lists" element={<RecipientLists/>}/>
-                                        <Route path="lists/:listId" element={<RecipientLists/>}/>
+                                        {/* Investor updates: drafts, sent history, and recipient lists. Owners only. */}
+                                        <Route path="updates" element={<OwnerOnly><Updates/></OwnerOnly>}/>
+                                        <Route path="updates/:updateId" element={<OwnerOnly><UpdatePage/></OwnerOnly>}/>
+                                        <Route path="lists" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
+                                        <Route path="lists/:listId" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
                                         <Route path="settings" element={<OrgSettings/>}/>
                                     </Route>
                                     <Route path="/o" element={<Navigate to="/orgs" replace/>}/>

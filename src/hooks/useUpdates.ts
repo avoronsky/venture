@@ -276,7 +276,7 @@ export function useUpdateMutations(orgId: string) {
         mutationFn: async (id: string) => {
             const {data, error} = await supabase.from("investor_updates").delete().eq("id", id).eq("org_id", orgId).select("id");
             if (error) throw error;
-            if (!data?.length) throw new Error("Only an owner can delete an update that was sent.");
+            if (!data?.length) throw new Error("Only owners can delete investor updates.");
         },
         onSuccess: () => {
             toast.success("Update deleted");
