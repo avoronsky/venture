@@ -18,10 +18,13 @@ jobs:
       - name: Check setup
         id: setup
         run: |
-          if [ -n "$SUPABASE_DB_URL" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
+          if [ -z "$SUPABASE_DB_URL" ]; then
             echo "::notice::Skipped: add the SUPABASE_DB_URL secret to apply migrations automatically."
+          elif [[ "$SUPABASE_DB_URL" == *"@db."*".supabase.co"* ]]; then
+            echo "::error::SUPABASE_DB_URL is the Direct connection (db.<ref>.supabase.co, IPv6 only). Use the Session pooler string from Supabase → Connect: host ...pooler.supabase.com, user postgres.<ref>."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.setup.outputs.ready == 'true'
         uses: actions/checkout@v4
@@ -31,4 +34,4 @@ jobs:
           version: latest
       # Applies only the migrations the database hasn't run yet.
       - if: steps.setup.outputs.ready == 'true'
-        run: supabase db push --db-url "$SUPABASE_DB_URL"
+        run: supabase db push --remote="$SUPABASE_DB_URL"
