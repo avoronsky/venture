@@ -1,6 +1,6 @@
 # Venture: fundraising pipeline for founders
 
-Venture is a small CRM for running a startup fundraise. It tracks every investor from the first email to the wire, shows how much of the round is committed, tells you who needs a follow-up today, and lets co-founders work on the same pipeline.
+Venture is a small CRM for running a startup fundraise. It tracks every investor from the first email to the wire, shows how much of the round is committed, tells you who needs a follow-up today, and lets co-founders work on the same pipeline. Owners can also send regular investor updates from their own Gmail and keep a record of each one.
 
 **Live app:** <https://avoronsky.github.io/venture/>. Sign in with Google. It runs on GitHub Pages, with Supabase for sign-in and the database. It's deployed automatically from `main`.
 
@@ -69,17 +69,18 @@ People sign in with Google. A new user belongs to no organization and is asked t
 
 Each organization has a **main currency** (default USD), set by an owner in **People & settings**. Every round in the organization shows targets, caps, check sizes and amounts in it. Changing it relabels figures; it doesn't convert them. Your personal investor database is shared across organizations, so its minimum checks are shown without a currency symbol.
 
-| Role   | Can see the pipeline | Can change investors, comments and rounds | Can manage people, rename or delete the organization |
-|--------|----------------------|-------------------------------------------|------------------------------------------------------|
-| Owner  | ✓                    | ✓                                         | ✓                                                    |
-| Editor | ✓                    | ✓                                         |                                                      |
-| Viewer | ✓                    |                                           |                                                      |
+| Role   | Can see the pipeline | Can change investors, comments and rounds | Can manage people, rename or delete the organization | Investor updates and recipient lists |
+|--------|----------------------|-------------------------------------------|------------------------------------------------------|--------------------------------------|
+| Owner  | ✓                    | ✓                                         | ✓                                                    | ✓                                    |
+| Editor | ✓                    | ✓                                         |                                                      |                                      |
+| Viewer | ✓                    |                                           |                                                      |                                      |
 
 The rules:
 
 - Every organization always keeps at least one owner.
 - Anyone can edit their own comments. The author or an owner can delete a comment.
 - Only owners can delete a round or the organization.
+- Only owners can see and use investor updates and recipient lists. Editors and viewers don't see them in the menu.
 
 All of these rules are enforced in the database with row level security, not only hidden in the interface. A user can never read or change another organization's data, or another user's investor database.
 
@@ -87,21 +88,58 @@ All of these rules are enforced in the database with row level security, not onl
 
 ### Investor updates
 
-**Investor updates** in the sidebar (owners only) is for the regular email you send the people backing you. Write it here, send it from your own Gmail, and keep a record of every update and who got it.
+**Investor updates** in the sidebar is for the regular email you send the people backing you, for example every two weeks. You write the update here, send it from your own Gmail, and keep a record of every update and who got it. It's only for organization **owners**.
 
-- **Recipient lists.** **Recipient lists** holds named lists, such as *Current investors* or *Warm prospects*. Add people from your pipelines (by default, contacts at investors that committed or closed; any stage and round can be picked) or paste addresses. A pasted line can be `ann@fund.vc`, `Ann Lee <ann@fund.vc>`, or a spreadsheet row with name, firm and email.
-- **Composer.** Write the update the way it looks, paste it from Google Docs or Word, or edit the HTML directly. A live preview shows the email as one chosen person on the list will get it, at desktop or phone width. New updates start from a template with the usual sections: TL;DR, key numbers, highlights, challenges, and how investors can help. Drafts save as you type.
-- **Personal emails.** Each person gets their own email. Nobody sees the other recipients. `{{first_name}}`, `{{name}}`, `{{firm}}` and `{{email}}` are filled in for each person. Text after a `|` is used when a value is empty, for example `Hi {{first_name|there}},`. The composer warns about misspelled fields and fields that are empty for someone on the list.
-- **Sent from your Gmail.** **Send me a test** sends the update to your own inbox first. **Send** asks Google for permission to send email as you; this is a popup, the first time in each session. The emails then go out through the Gmail API. They appear in your Gmail **Sent** folder, and replies come back to you.
-- **History.** Every sent update keeps its subject and content, the list it went to, the address it was sent from, and who received it. You can open any recipient to see exactly what they got. If an email fails, or the tab closes partway through, **Retry** sends only to the people who haven't received it. **Start the next update from this one** copies the update into a new draft.
-- **Owners only.** Investor updates and recipient lists are for organization owners. Editors and viewers don't see them in the menu, and the database returns nothing to them and refuses to send for them.
+![Writing an investor update, with a live preview](docs/screenshots/investor-update-composer.png)
 
-The app never stores a Google token. Google gives the open tab a key that lasts about an hour and can only send email. It is kept in memory, and disconnecting revokes it.
+- **Recipient lists.** **Recipient lists** holds named lists, such as *Current investors* or *Warm prospects*. You can add people in two ways:
+  - **From your pipelines.** By default the picker shows contacts at investors that committed or closed. You can filter by any stage and round, and search.
+  - **By pasting addresses.** A line can be `ann@fund.vc`, `Ann Lee <ann@fund.vc>`, or a row copied from a spreadsheet with name, firm and email.
+  
+  Each person's name and firm can be edited on the list.
+- **Composer.** You can edit the update two ways:
+  - **Write:** edit it the way it looks, with headings, bold, lists and links. You can also paste straight from Google Docs or Word.
+  - **HTML:** edit the source directly.
+  
+  A live preview shows the email as a chosen person on the list will get it, at desktop or phone width. On wide screens the editor and preview sit side by side. On smaller screens, one **Write / HTML / Preview** switch moves between them. The **Send** bar stays at the bottom of the screen. A new update starts from a template with the usual sections: TL;DR, key numbers, highlights, challenges, and how investors can help. Drafts save as you type.
+- **Personal emails.** Each person gets their own email, so nobody sees the other recipients.
+  - `{{first_name}}`, `{{name}}`, `{{firm}}` and `{{email}}` are filled in for each person, in the subject and the body. Insert them with the **{ }** buttons.
+  - Text after a `|` is used when a value is empty, for example `Hi {{first_name|there}},`.
+  - The composer warns about misspelled fields, and about fields that would be empty for someone on the list.
+- **Sent from your Gmail.**
+  - **Send me a test** sends the update to your own inbox first.
+  - **Send** asks Google for permission to send email as you. This is a popup, shown the first time in each session. The emails then go out one by one through the Gmail API.
+  - The emails appear in your Gmail **Sent** folder, and replies come back to you.
+  - Keep the tab open until sending finishes. A progress bar shows how far it's got.
+- **History.** Every sent update keeps its subject and content, the list it went to, the address it was sent from, who wrote it, and who received it, with the time and any error for each person.
+  - Click a recipient to see exactly the email they got.
+  - If an email fails, or the tab closes partway through, **Retry** sends only to the people who haven't received it.
+  - **Start the next update from this one** copies the update into a new draft.
+  - Once sending starts, an update can't be edited.
+
+![A sent update with who received it](docs/screenshots/investor-update-sent.png)
+
+![Adding people to a recipient list from the pipeline](docs/screenshots/recipient-list.png)
+
+The app never stores a Google token. When you send, Google gives the open tab a key that lasts about an hour and can only send email. The key is kept in memory, and disconnecting revokes it. The database keeps the update, and for each recipient whether Gmail accepted the message.
+
+Owner-only access is enforced in the database, not only in the menu. For editors and viewers, the lists, updates and delivery history tables return nothing, and the send functions refuse them.
+
+Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gmail-sending-for-investor-updates). Until it's done, the composer works but shows that sending isn't set up.
+
+### Privacy policy and terms
+
+The app has a public **privacy policy** (`/privacy`) and **terms of service** (`/terms`). Both open without signing in, and they're linked from the sign-in page and the bottom of the sidebar. They're generic templates written for what this app does. They cover Google sign-in, the Gmail send-only permission and the statement Google requires about how data from its APIs is used (the "Limited Use" requirements), what's stored, who can see it, and the service providers. Have them reviewed before you rely on them.
+
+The operator's name, contact email and governing law come from build variables (see [step 4](#4-publish-the-app-on-github-pages)), so the repo itself names no company. Use the two pages' URLs on Google's consent screen under **Branding**.
 
 ### Works on a phone, and in dark mode
 
+Every screen works on a phone, including the investor update composer. Below 1280 px wide, one **Write / HTML / Preview** switch replaces the side-by-side editor and preview, and the **Send** bar stays at the bottom of the screen.
+
 <p>
   <img src="docs/screenshots/phone.png" alt="Pipeline on a phone" width="300">
+  <img src="docs/screenshots/investor-update-phone.png" alt="Writing an investor update on a phone" width="300">
 </p>
 
 ![Dark mode](docs/screenshots/pipeline-dark.png)
@@ -111,7 +149,8 @@ The app never stores a Google token. Google gives the open tab a key that lasts 
 | Piece | Where | How it gets updated |
 |-------|-------|---------------------|
 | Web app | GitHub Pages: <https://avoronsky.github.io/venture/> | Automatically on every push to `main` (`.github/workflows/deploy.yml`) |
-| Sign-in and database | A Supabase project: Postgres, Google sign-in and realtime updates | The schema in `supabase/migrations/`, run by hand in the SQL Editor or by the optional workflow |
+| Sign-in and database | A Supabase project: Postgres, Google sign-in and realtime updates | New files in `supabase/migrations/` are applied automatically when they reach `main` (`.github/workflows/migrate.yml`) |
+| Gmail sending | Each owner's own Gmail, through a Google OAuth client | Set up once in Google Cloud ([step 3](#3-set-up-gmail-sending-for-investor-updates)) |
 | Source | <https://github.com/avoronsky/venture> | |
 
 The web app is a static site. All data lives in Supabase, and the browser talks to Supabase directly. The Supabase key in the app is the public *anon* key: access is controlled by the row level security rules in the schema, not by keeping that key secret.
@@ -123,16 +162,22 @@ You need a Supabase project, a Google Cloud OAuth client and somewhere to host s
 ### 1. Create the database
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In **SQL Editor**, paste **the contents of** `supabase/migrations/20261031200000_schema.sql` (not its path) and run it. This one file creates everything: tables, access rules, triggers and realtime.
-
-   If you have the Supabase CLI, you can instead run `supabase link --project-ref <ref>` and then `supabase db push`.
+2. Create the schema in one of these ways:
+   - **Automatically.** Set up the migrations workflow ([below](#run-migrations-automatically)), then run **Actions → Apply database migrations → Run workflow**. On a new database it applies every file in `supabase/migrations/` in order.
+   - **With the Supabase CLI.** Run `supabase db push --remote=<session pooler connection string>`.
+   - **By hand.** In **SQL Editor**, paste **the contents of** each file in `supabase/migrations/`, oldest first, and run it. The first file, `…_schema.sql`, creates the tables, access rules, triggers and realtime. The later files add investor updates and other changes. If you go this way, record the files you ran before turning on the workflow, as explained below.
 
 ### 2. Set up Google sign-in
 
 1. **Create the OAuth client.** In Google Cloud Console, go to **APIs & Services → Credentials → Create credentials → OAuth client ID** and choose *Web application*.
    - **Authorized redirect URIs:** `https://<project-ref>.supabase.co/auth/v1/callback`. The Supabase Google provider page shows this exact URL.
    - **Authorized JavaScript origins:** optional. Add your app's origin, such as `https://avoronsky.github.io`, and `http://localhost:8087` if you like.
-2. **Set up the consent screen.** Configure the OAuth consent screen with an app name and support email, and the scopes `email`, `profile` and `openid`.
+2. **Set up the consent screen.** In **Google Auth Platform**:
+   - **Branding:** an app name and support email, plus the app's home page and the [privacy policy and terms](#privacy-policy-and-terms) URLs.
+   - **Data access:** the scopes `email`, `profile` and `openid`.
+   - **Audience:** set it to **External**, then **Publish app** so the status is **In production**. Anyone with a Google account can then sign in, and with only these basic scopes Google doesn't need to review the app.
+   
+   Leave a logo and `gmail.send` off this project. Either makes Google require verification, which needs a domain you own. **Internal** only lets accounts from your own Google Workspace sign in; everyone else sees "Access blocked: … can only be used within its organization".
 3. **Turn on Google in Supabase.** In **Supabase → Authentication → Sign In / Providers → Google**, turn it on, then paste the client ID and secret.
 4. **Turn off email sign-in.** In the same section, turn off the **Email** provider. The app only offers Google, and this stops anyone from requesting sign-in links directly against the API.
 5. **Set the URLs.** In **Supabase → Authentication → URL Configuration**:
@@ -145,13 +190,17 @@ Any Google account can sign in, but a new user sees nothing until they create an
 
 Skip this if you won't use investor updates. Everything else works without it.
 
-1. **Enable the Gmail API.** In the same Google Cloud project, go to **APIs & Services → Library**, find **Gmail API** and enable it.
-2. **Add the scope.** On the OAuth consent screen, under **Data access**, add `https://www.googleapis.com/auth/gmail.send`.
-   - **Google Workspace:** set the app's audience to **Internal**. Everyone in your Workspace can then send, with no Google review and no "unverified app" warning.
-   - **A personal Gmail account:** leave the app in **Testing** and add each sender as a test user. Google shows an "unverified app" warning that they can click through.
-3. **Allow the app's origin.** In the OAuth client, add the app's origin under **Authorized JavaScript origins**, for example `https://avoronsky.github.io`. Add `http://localhost:8087` too for local development. Use the origin only, without a path.
-4. **Give the app the client ID.** Set `VITE_GOOGLE_CLIENT_ID` to the client ID (`….apps.googleusercontent.com`): as a GitHub Actions variable for Pages (next step), or in `.env` locally. The client ID is public; the client secret stays in Supabase only.
-5. **Run the migration.** Run `supabase/migrations/20261126100000_investor_updates.sql` once, as described in [Changing the database later](#changing-the-database-later).
+Use a **separate Google Cloud project** for sending, not the sign-in one. `gmail.send` is a sensitive scope. Adding it to the External sign-in project would make Google require verification, and until then everyone signing in would see an "unverified app" warning. A sending-only project affects only the owners who send.
+
+1. **Create the project and enable the Gmail API.** Create a new project, for example "Venture Gmail". In **APIs & Services → Library**, find **Gmail API** and click **Enable**. Do this first, or the scope won't show up in the next step.
+2. **Set the audience.** In **Google Auth Platform → Audience**, choose one:
+   - **Internal:** if everyone who sends has an account in your Google Workspace, and the project belongs to that Workspace's organization. There's no review, no warning and no list of test users.
+   - **External, left in Testing:** if the project is in a personal Google account, or you don't manage the Workspace. Add each mailbox that will send under **Test users**, up to 100. When connecting, Google shows "Google hasn't verified this app"; click **Advanced → Go to Venture**. The app keeps no long-term tokens, so Testing mode's 7-day token expiry doesn't matter.
+3. **Add the scope.** In **Data access**, click **Add or remove scopes**. Tick `…/auth/gmail.send` ("Send email on your behalf"), or paste `https://www.googleapis.com/auth/gmail.send` under **Manually add scopes**. Then save.
+4. **Create the client.** In **Clients**, click **Create client → Web application**. Under **Authorized JavaScript origins**, add the app's origin, for example `https://avoronsky.github.io`, and `http://localhost:8087` for local development. Use the origin only, without a path. No redirect URI is needed.
+5. **Give the app the client ID.** Set `VITE_GOOGLE_CLIENT_ID` to that client's ID (`….apps.googleusercontent.com`). For Pages, add it as a GitHub Actions variable (next step) and run **Build & Deploy** again. Locally, put it in `.env`. The client ID is public.
+
+If a Workspace mailbox gets "Access blocked: your organization's admin…", the Workspace admin has to allow the client ID in the Admin console under **Security → API controls → App access control**.
 
 Gmail allows about 2,000 recipients a day from a Workspace account and 500 from a personal one.
 
@@ -181,31 +230,34 @@ Add the new URL to Supabase's Site URL and Redirect URLs.
 
 ### Changing the database later
 
-Don't edit the schema file once a project has run it. Add a new file to `supabase/migrations/` whose name starts with a later timestamp, for example `20261115000000_add_tags.sql`, containing only the change. Then run it in the SQL Editor, or let the workflow below apply it.
+Don't edit a migration file once a database has run it. Add a new file to `supabase/migrations/` whose name starts with a later timestamp, for example `20261215000000_add_tags.sql`, containing only the change. When it's merged to `main`, the workflow below applies it. Without the workflow, run it yourself in the SQL Editor.
 
-### Run migrations automatically (optional)
+### Run migrations automatically
 
-`.github/workflows/migrate.yml` runs `supabase db push` whenever files in `supabase/migrations/` change on `main`. It applies only the files the database hasn't run yet. It does nothing until you add one secret:
+`.github/workflows/migrate.yml` runs `supabase db push` when files in `supabase/migrations/` (or the workflow itself) change on `main`. You can also start it by hand under **Actions → Apply database migrations → Run workflow**. It applies only the files the database hasn't run yet, and skips with a notice until you add one secret:
 
 - `SUPABASE_DB_URL`: in Supabase, click **Connect** and copy the **Session pooler** connection string, then put your database password in it. If the password has characters like `@`, `:`, `/`, `#` or `%`, URL-encode them.
 
-Use the session pooler, not the direct connection. The direct address, `db.<ref>.supabase.co`, is IPv6 only, and GitHub's runners can't reach it.
+Use the session pooler, not the direct connection. The direct address, `db.<ref>.supabase.co`, is IPv6 only, and GitHub's runners can't reach it. The pooler's host looks like `aws-….pooler.supabase.com`, and its user is `postgres.<ref>`. If the secret holds the direct connection string, the workflow stops and says so.
 
-If your database was set up by hand in the SQL Editor, first record the migrations it already has. Otherwise the first push tries to create everything again and fails. Run this in the SQL Editor, listing the versions already applied:
+Let only one system apply migrations. If Supabase's own GitHub integration is connected to this repo and deploys to production, turn that off, or remove this workflow.
+
+The CLI tracks what it has applied in `supabase_migrations.schema_migrations`. If your database was set up by hand in the SQL Editor, record the files it already has before the first run. Otherwise the workflow tries to create everything again and fails. Run this in the SQL Editor, listing every file you've already run:
 
 ```sql
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text not null primary key, statements text[], name text);
-insert into supabase_migrations.schema_migrations (version, name) values ('20261031200000', 'schema')
+insert into supabase_migrations.schema_migrations (version, name) values
+  ('20261031200000', 'schema')   -- add a row for each migration already applied
 on conflict (version) do nothing;
 ```
 
-That table must not list versions that have no file in `supabase/migrations/`.
+That table must not list versions that have no file in `supabase/migrations/`. If it does, `db push` refuses to run. Delete those rows; this only removes history entries, not tables or data.
 
 ## Run it locally
 
 ```sh
-cp .env.example .env   # fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+cp .env.example .env   # fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (VITE_GOOGLE_CLIENT_ID and VITE_LEGAL_* are optional)
 npm install
 npm run dev            # http://localhost:8087
 ```
@@ -231,14 +283,17 @@ npm run build
 - **Supabase:**
   - Postgres with row level security.
   - Triggers keep the activity log and the investor database up to date.
-  - Functions create organizations and rounds.
-  - Realtime updates refresh every teammate's screen when someone changes the pipeline.
+  - Functions create organizations and rounds, and run the send steps for investor updates: freeze the draft, list the recipients, record each delivery, and settle the status.
+  - Realtime updates refresh every teammate's screen when someone changes the pipeline, and show investor update deliveries as they happen.
+- **Gmail:** Google Identity Services gives the browser a short-lived `gmail.send` token. The app builds each message itself (multipart text and HTML, UTF-8) and sends it through the Gmail API's `messages.send`.
 
 ```
 src/
   App.tsx                        providers and routes
   index.css                      Tailwind v4 theme (light and dark)
-  components/AppShell.tsx        sidebar: organization switcher, rounds, investor database
+  components/AppShell.tsx        sidebar: organization switcher, rounds, investor updates (owners), investor database
+  components/OwnerOnly.tsx       sends non-owners away from owner-only pages
+  components/LegalPage.tsx       layout for the privacy policy and terms
   components/pipeline/           Board, InvestorTable, InvestorSheet, RaiseMeter, FollowUps,
                                  RoundSheet, NewRoundForm, DatabaseNameInput (picker from your database)
   components/database/           MyInvestorSheet
@@ -250,23 +305,25 @@ src/
                                  usePipeline (queries, mutations, realtime), useMyInvestors,
                                  useUpdates (lists, updates, sending), useGmail, useSendRunner
   lib/                           pure helpers with unit tests: stages and money, comments, contacts, rounds, websites, CSV,
-                                 email placeholders, pasted recipients, MIME messages; gmail.ts talks to Google
+                                 email placeholders, pasted recipients, MIME messages; gmail.ts talks to Google;
+                                 updateStarter.ts is the new-update template; legal.ts holds the operator details
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
-                                 Updates, UpdatePage, RecipientLists
+                                 Updates, UpdatePage, RecipientLists, Privacy, Terms
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
 docs/screenshots/                images used in this README
-.github/workflows/               CI, GitHub Pages deploy, optional migrations
+.github/workflows/               CI, GitHub Pages deploy, database migrations
 ```
 
 | Page address | Shows |
 |--------------|-------|
 | `/auth` | Sign in with Google |
+| `/privacy`, `/terms` | Privacy policy and terms of service. Public, no sign-in needed |
 | `/` | Your last-used organization, or setup for a new user |
 | `/orgs` | Your organizations, and a form to create a new one |
 | `/o/:orgId` | The last-used round of that organization |
 | `/o/:orgId/r/:roundId` | The pipeline for one round |
 | `/o/:orgId/r/:roundId/investors/:id` | The pipeline with an investor open. This is a link you can share. `new` opens the add form |
-| `/o/:orgId/updates` | Investor updates: drafts and everything sent |
+| `/o/:orgId/updates` | Investor updates: drafts and everything sent. Owners only, like the next two |
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
 | `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
