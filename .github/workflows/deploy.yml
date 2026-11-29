@@ -37,6 +37,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_LEGAL_NAME: ${{ vars.VITE_LEGAL_NAME }}
+          VITE_LEGAL_EMAIL: ${{ vars.VITE_LEGAL_EMAIL }}
+          VITE_LEGAL_JURISDICTION: ${{ vars.VITE_LEGAL_JURISDICTION }}
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/venture/' }}
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'

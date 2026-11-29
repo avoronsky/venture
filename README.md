@@ -162,6 +162,7 @@ Gmail allows about 2,000 recipients a day from a Workspace account and 500 from 
    - `VITE_SUPABASE_URL`: from Supabase **Settings → API**.
    - `VITE_SUPABASE_ANON_KEY`: the publishable (anon) key from the same page.
    - `VITE_GOOGLE_CLIENT_ID`: optional. It turns on Gmail sending for investor updates (step 3).
+   - `VITE_LEGAL_NAME`, `VITE_LEGAL_EMAIL`, `VITE_LEGAL_JURISDICTION`: optional but recommended. They put the operator's name, a contact email and the governing law on the privacy policy (`/privacy`) and terms of service (`/terms`). The app links both from the sign-in page and the sidebar. Use their full URLs, for example `https://avoronsky.github.io/venture/privacy`, on Google's consent screen under **Branding**.
    - `VITE_BASE_PATH`: only if the app is served from a path other than `/venture/`. For example, use `/` for a custom domain or a repo named `<user>.github.io`.
 3. **Deploy.** Push to `main`, or run **Actions → Build & Deploy → Run workflow**. The app appears at `https://<user>.github.io/<repo>/`.
 

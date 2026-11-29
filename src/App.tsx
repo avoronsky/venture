@@ -22,6 +22,8 @@ const Updates = lazy(() => import("@/pages/Updates"));
 const UpdatePage = lazy(() => import("@/pages/UpdatePage"));
 const RecipientLists = lazy(() => import("@/pages/RecipientLists"));
 const InvestorDatabase = lazy(() => import("@/pages/InvestorDatabase"));
+const Privacy = lazy(() => import("@/pages/Privacy"));
+const Terms = lazy(() => import("@/pages/Terms"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
 const queryClient = new QueryClient({
@@ -40,6 +42,9 @@ function App() {
                             <Suspense fallback={<FullPageSpinner/>}>
                                 <Routes>
                                     <Route path="/auth" element={<Auth/>}/>
+                                    {/* Public: no sign-in needed (Google's consent screen links here) */}
+                                    <Route path="/privacy" element={<Privacy/>}/>
+                                    <Route path="/terms" element={<Terms/>}/>
                                     {/* Last-used organization, or onboarding for a user with none */}
                                     <Route path="/" element={<ProtectedRoute><Home/></ProtectedRoute>}/>
                                     <Route path="/orgs" element={<ProtectedRoute><Organizations/></ProtectedRoute>}/>
