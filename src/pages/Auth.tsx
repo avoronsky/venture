@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Navigate, useLocation} from "react-router-dom";
+import {Navigate, useLocation, Link} from "react-router-dom";
 import {Loader2} from "lucide-react";
 import {useAuth} from "@/hooks/useAuth";
 import {Button} from "@/components/ui/button";
@@ -50,6 +50,10 @@ export default function Auth() {
                 Continue with Google
             </Button>
             {error && <p className="w-full rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive">{error}</p>}
+            <p className="text-xs text-muted-foreground">
+                By continuing, you agree to the <Link to="/terms" className="underline underline-offset-2 hover:text-foreground">terms of service</Link> and
+                the <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">privacy policy</Link>.
+            </p>
         </AuthShell>
     );
 }
