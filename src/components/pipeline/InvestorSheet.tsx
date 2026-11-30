@@ -200,7 +200,7 @@ export function InvestorSheet({open, investor, canEdit, onClose}: InvestorSheetP
                                     </Select>
                                 )}/>
                             </Field>
-                            <Field label="Geography"><Input {...register("geo")} placeholder="US, EU, UA…"/></Field>
+                            <Field label="Geography"><Input {...register("geo")} placeholder="US, EU, UK…"/></Field>
                             <Field label="Sector mandate" hint="Can their LPs invest in your sector?">
                                 <Controller control={control} name="mandate" render={({field}) => (
                                     <Select value={field.value} onValueChange={field.onChange} disabled={!canEdit}>
