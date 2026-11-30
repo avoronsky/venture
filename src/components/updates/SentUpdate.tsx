@@ -3,7 +3,7 @@ import {useNavigate} from "react-router-dom";
 import {CheckCircle2, CopyPlus, Loader2, Monitor, RotateCw, Smartphone, Trash2, Undo2, XCircle} from "lucide-react";
 import {useOrg} from "@/hooks/useOrg";
 import {useGmail} from "@/hooks/useGmail";
-import {useDeliveries, useUpdateMutations} from "@/hooks/useUpdates";
+import {nextUpdateDraft, useDeliveries, useUpdateMutations} from "@/hooks/useUpdates";
 import type {SendRunner} from "@/hooks/useSendRunner";
 import {EmailPreview, Segmented} from "@/components/updates/EmailFrame";
 import {CopyMenu} from "@/components/updates/CopyMenu";
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {type RecipientFields, renderTemplate} from "@/lib/emailTemplate";
 import type {InvestorUpdate, UpdateDelivery} from "@/lib/types";
+import {readBuilder} from "@/lib/updateBuilder";
 import {cn} from "@/lib/utils";
 
 const SAMPLE: RecipientFields = {email: "ann@example.com", name: "Ann Lee", firm: "Example Capital"};
@@ -59,8 +60,13 @@ export function SentUpdate({update, runner}: {update: InvestorUpdate; runner: Se
         await runner.run(update, sender);
     };
 
+    // Built step by step: next month's builder, carrying over numbers, commitments and open asks.
+    // Written as HTML: a copy of the email to edit.
     const duplicate = async () => {
-        const u = await create.mutateAsync({subject: update.subject, body_html: update.body_html, list_id: update.list_id});
+        const values = readBuilder(update.builder)
+            ? await nextUpdateDraft(org.id, org.name, update)
+            : {subject: update.subject, body_html: update.body_html, builder: null};
+        const u = await create.mutateAsync({subject: values.subject, body_html: values.body_html, builder: values.builder, list_id: update.list_id});
         navigate(`/o/${org.id}/updates/${u.id}`);
     };
 

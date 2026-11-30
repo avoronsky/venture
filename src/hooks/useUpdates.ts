@@ -6,6 +6,7 @@ import {renderTemplate} from "@/lib/emailTemplate";
 import {GmailError, type GmailSender, sendGmail} from "@/lib/gmail";
 import {normalizeContacts} from "@/lib/contacts";
 import type {StageId} from "@/lib/pipeline";
+import {carryOver, emptyBuilder, readBuilder, renderBuilder, subjectFor} from "@/lib/updateBuilder";
 
 // Every key starts with the org id, like the pipeline's (see usePipeline), so realtime can invalidate by prefix.
 export const updateKeys = {
@@ -183,7 +184,7 @@ export function lastUpdateList(orgId: string): string | null {
 }
 
 
-export type UpdateSummary = Omit<InvestorUpdate, "body_html">;
+export type UpdateSummary = Omit<InvestorUpdate, "body_html" | "builder">;
 
 export function useUpdates(orgId: string) {
     return useQuery({
@@ -246,7 +247,7 @@ export function useUpdateMutations(orgId: string) {
     const qc = useQueryClient();
 
     const create = useMutation({
-        mutationFn: async (values: Pick<InvestorUpdate, "subject" | "body_html" | "list_id">) => {
+        mutationFn: async (values: Pick<InvestorUpdate, "subject" | "body_html" | "list_id"> & {builder?: unknown}) => {
             const {data, error} = await supabase.from("investor_updates").insert({org_id: orgId, ...values}).select().single();
             if (error) throw error;
             return data as InvestorUpdate;
@@ -260,7 +261,7 @@ export function useUpdateMutations(orgId: string) {
 
     /** Saves a draft. Quiet on success: the composer saves as you type. */
     const saveDraft = useMutation({
-        mutationFn: async ({id, values}: {id: string; values: Partial<Pick<InvestorUpdate, "subject" | "body_html" | "list_id">>}) => {
+        mutationFn: async ({id, values}: {id: string; values: Partial<Pick<InvestorUpdate, "subject" | "body_html" | "list_id" | "builder">>}) => {
             const {data, error} = await supabase.from("investor_updates").update(values).eq("id", id).eq("org_id", orgId).select().single();
             if (error) throw error;
             return data as InvestorUpdate;
@@ -318,6 +319,21 @@ export function useUpdateMutations(orgId: string) {
     });
 
     return {create, saveDraft, remove, markSent, reopen};
+}
+
+/**
+ * A new update for the builder. It carries over from the most recent update that was built step by step
+ * (numbers, last month's commitments, open asks, one-liner, sign-off, links), or starts empty.
+ */
+export async function nextUpdateDraft(orgId: string, orgName: string, from?: Pick<InvestorUpdate, "builder"> | null) {
+    let source = from === undefined ? null : readBuilder(from?.builder);
+    if (from === undefined) {
+        const {data} = await supabase.from("investor_updates").select("builder").eq("org_id", orgId)
+            .not("builder", "is", null).neq("status", "draft").order("sent_at", {ascending: false}).limit(1).maybeSingle();
+        source = readBuilder(data?.builder);
+    }
+    const builder = source ? carryOver(source) : emptyBuilder();
+    return {builder, subject: subjectFor(orgName, builder), body_html: renderBuilder(builder, orgName), carried: Boolean(source)};
 }
 
 /* ---------- sending ---------- */

@@ -1,14 +1,13 @@
 import {useNavigate} from "react-router-dom";
 import {Loader2, Mail, Plus, RefreshCw, Users} from "lucide-react";
 import {useOrg} from "@/hooks/useOrg";
-import {lastUpdateList, useDeliveryCounts, useRecipientLists, useUpdateMutations, useUpdates} from "@/hooks/useUpdates";
+import {lastUpdateList, nextUpdateDraft, useDeliveryCounts, useRecipientLists, useUpdateMutations, useUpdates} from "@/hooks/useUpdates";
 import {AppShell} from "@/components/AppShell";
 import {GmailAccount, UpdateStatusPill} from "@/components/updates/bits";
 import {when} from "@/lib/when";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {starterUpdate} from "@/lib/updateStarter";
 import {isGmailConfigured} from "@/lib/gmail";
 import {authorLabel} from "@/lib/comments";
 import {subjectLabel} from "@/lib/emailTemplate";
@@ -31,7 +30,9 @@ export default function Updates() {
     const newUpdate = async () => {
         const remembered = lastUpdateList(org.id);
         const listId = lists.find((l) => l.id === remembered)?.id ?? (lists.length === 1 ? lists[0].id : null);
-        const u = await create.mutateAsync({...starterUpdate(org.name), list_id: listId});
+        // Carries over from the last update built step by step: numbers, commitments, open asks, sign-off.
+        const draft = await nextUpdateDraft(org.id, org.name);
+        const u = await create.mutateAsync({subject: draft.subject, body_html: draft.body_html, builder: draft.builder, list_id: listId});
         navigate(`/o/${org.id}/updates/${u.id}`);
     };
 

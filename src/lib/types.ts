@@ -164,6 +164,8 @@ export interface InvestorUpdate {
     sent_at: string | null;
     /** How it went out: sent by the app through Gmail, or sent from your own email and marked as sent here. */
     sent_via: "gmail" | "manual" | null;
+    /** The step-by-step builder's answers the email was generated from (see lib/updateBuilder); null for HTML-only updates. */
+    builder: unknown;
 }
 
 /** The outcome for one recipient of a sent update. */
