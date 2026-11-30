@@ -1,6 +1,6 @@
 import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link, useNavigate} from "react-router-dom";
-import {AlertTriangle, Braces, Check, Code2, Eye, FlaskConical, Loader2, Monitor, PenLine, Send, Smartphone, Trash2} from "lucide-react";
+import {AlertTriangle, Braces, Check, CheckCheck, Code2, Eye, FlaskConical, Loader2, Monitor, PenLine, Send, Smartphone, Trash2} from "lucide-react";
 import {toast} from "sonner";
 import {useOrg} from "@/hooks/useOrg";
 import {useGmail} from "@/hooks/useGmail";
@@ -8,6 +8,7 @@ import {rememberUpdateList, useListMembers, useRecipientLists, useUpdateMutation
 import type {SendRunner} from "@/hooks/useSendRunner";
 import {EmailPreview, Segmented, VisualEditor} from "@/components/updates/EmailFrame";
 import {GmailAccount, SendProgressBar} from "@/components/updates/bits";
+import {CopyMenu} from "@/components/updates/CopyMenu";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -30,6 +31,9 @@ import type {InvestorUpdate} from "@/lib/types";
 import {cn} from "@/lib/utils";
 
 const SAMPLE: RecipientFields = {email: "ann@example.com", name: "Ann Lee", firm: "Example Capital"};
+/** Nobody in particular: personal fields show their fallback ("Hi there,"). What a copied email for a group uses. */
+const ANYONE: RecipientFields = {email: "", name: "", firm: ""};
+const ANYONE_KEY = "__anyone";
 const NO_LIST = "none";
 /** Editor and preview: tall enough to write in, leaving room for the sticky bar. */
 const PANE_HEIGHT = "h-[60svh] min-h-[380px] xl:h-[64svh]";
@@ -43,7 +47,7 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     const gmail = useGmail();
     const {data: lists = []} = useRecipientLists(org.id);
     const {data: membersByList} = useListMembers(org.id);
-    const {saveDraft, remove} = useUpdateMutations(org.id);
+    const {saveDraft, remove, markSent} = useUpdateMutations(org.id);
 
     const [subject, setSubject] = useState(update.subject);
     const [html, setHtml] = useState(update.body_html);
@@ -101,17 +105,25 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     /* ---- recipients and preview ---- */
     const list = lists.find((l) => l.id === listId);
     const members = useMemo(() => (listId ? membersByList?.get(listId) ?? [] : []), [listId, membersByList]);
-    const previewAs: RecipientFields = members.find((m) => m.email === previewEmail) ?? members[0] ?? SAMPLE;
+    // Without Gmail sending, the email is copied and sent to everyone at once, so preview it as "anyone" by default.
+    const previewKey = previewEmail ?? (gmail.configured ? members[0]?.email ?? null : ANYONE_KEY);
+    const previewAs: RecipientFields = previewKey === ANYONE_KEY ? ANYONE
+        : members.find((m) => m.email === previewKey) ?? members[0] ?? (gmail.configured ? SAMPLE : ANYONE);
+    const previewLabel = previewAs === ANYONE ? "for anyone (personal fields use their fallbacks)"
+        : `for ${previewAs.name || previewAs.email}`;
     const renderedSubject = renderTemplate(subject, previewAs);
     const renderedHtml = useMemo(() => renderTemplate(html, previewAs, {html: true}), [html, previewAs]);
 
     const unknown = unknownPlaceholders(subject, html);
     const blanks = members.length ? blankPlaceholders(`${subject}\n${html}`, members) : [];
-    const problems: string[] = [];
-    if (!subject.trim()) problems.push("Add a subject.");
-    if (!html.trim()) problems.push("Write the update.");
+    // What's missing to mark it as sent (copying works any time), and additionally to send it from the app.
+    const missing: string[] = [];
+    if (!subject.trim()) missing.push("Add a subject.");
+    if (!html.trim()) missing.push("Write the update.");
+    const problems = [...missing];
     if (!list) problems.push("Choose who gets it.");
     else if (!members.length) problems.push(`${list.name} has nobody on it yet.`);
+    const [markOpen, setMarkOpen] = useState(false);
 
     const switchMode = (m: "visual" | "html") => {
         if (m === "visual") setVisualKey((k) => k + 1);
@@ -124,12 +136,21 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
             const sender = await gmail.ensure();
             if (!sender) return;
             await sendGmail(sender, {to: {email: sender.email, name: sender.name}, subject: `[Test] ${renderedSubject}`, html: renderedHtml});
-            toast.success(`Test sent to ${sender.email}`, {description: `Personalized for ${previewAs.name || previewAs.email}.`});
+            toast.success(`Test sent to ${sender.email}`, {description: `Personalized ${previewLabel}.`});
         } catch (e) {
             toast.error(e instanceof Error ? e.message : "The test didn't send.");
         } finally {
             setTesting(false);
         }
+    };
+
+    const deleteDraft = async () => {
+        await remove.mutateAsync(update.id);
+        navigate(`/o/${org.id}/updates`, {replace: true});
+    };
+    const copyProps = {
+        subject: renderedSubject, html: renderedHtml, templateSubject: subject, templateHtml: html,
+        listName: list?.name ?? null, personalizedFor: previewLabel,
     };
 
     // Connect Gmail on the click itself (browsers block Google's popup later), then confirm.
@@ -192,7 +213,8 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                         </SelectContent>
                     </Select>
                     <span className="min-h-4 text-xs text-muted-foreground">
-                        {list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
+                        {!gmail.configured ? "Optional: personalizes the preview, and is kept in the history. "
+                            : list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
                         <Link to={`/o/${org.id}/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
                             {lists.length ? "Edit lists" : "Create one"}
                         </Link>
@@ -254,12 +276,13 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                 {/* Preview */}
                 <section className={cn("flex min-w-0 flex-col gap-2", pane !== "preview" && "hidden xl:flex")} aria-label="Preview">
                     <div className="flex h-8 items-center justify-between gap-2">
-                        {members.length > 0 ? (
-                            <Select value={previewAs.email} onValueChange={setPreviewEmail}>
+                        {members.length > 0 || !gmail.configured ? (
+                            <Select value={previewAs === ANYONE ? ANYONE_KEY : previewAs.email} onValueChange={setPreviewEmail}>
                                 <SelectTrigger className="h-8 w-auto min-w-0 max-w-[70%] gap-1.5 text-[13px]" aria-label="Preview as">
                                     <span className="shrink-0 text-muted-foreground">As</span><SelectValue/>
                                 </SelectTrigger>
                                 <SelectContent>
+                                    <SelectItem value={ANYONE_KEY}>Anyone (fallbacks)</SelectItem>
                                     {members.map((m) => <SelectItem key={m.id} value={m.email}>{m.name || m.email}{m.firm && ` · ${m.firm}`}</SelectItem>)}
                                 </SelectContent>
                             </Select>
@@ -295,22 +318,33 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
             <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
                 {runner.progress ? (
                     <SendProgressBar {...runner.progress}/>
+                ) : !gmail.configured ? (
+                    // Compose-only: copy the email into your own mail app, then record it as sent. One row, also on phones.
+                    <div className="flex items-center gap-2">
+                        <span className="hidden min-w-0 flex-1 text-xs text-muted-foreground sm:block">
+                            Copy the email, send it from your own mail app, then mark it as sent to keep it in the history.
+                        </span>
+                        <DeleteDraft onConfirm={deleteDraft}/>
+                        <CopyMenu primary {...copyProps} className="min-w-0 flex-1 sm:flex-none"/>
+                        <Button variant="outline" className="min-w-0 flex-1 sm:flex-none" onClick={() => setMarkOpen(true)} disabled={missing.length > 0}
+                                title={missing[0] ?? "Record that you sent it from your own email"}>
+                            <CheckCheck/>Mark as sent
+                        </Button>
+                    </div>
                 ) : (
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
                             <GmailAccount/>
-                            <DeleteDraft onConfirm={async () => {
-                                await remove.mutateAsync(update.id);
-                                navigate(`/o/${org.id}/updates`, {replace: true});
-                            }}/>
+                            <DeleteDraft onConfirm={deleteDraft}/>
                         </div>
                         <div className="flex min-w-0 flex-col gap-1.5 sm:items-end">
                             <div className="grid grid-cols-2 gap-2 sm:flex">
-                                <Button variant="outline" onClick={sendTest} disabled={!gmail.configured || testing || !html.trim()}
+                                <CopyMenu {...copyProps} className="col-span-2 sm:col-span-1"/>
+                                <Button variant="outline" onClick={sendTest} disabled={testing || !html.trim()}
                                         title="Send this version to your own inbox, personalized as in the preview">
                                     {testing ? <Loader2 className="animate-spin"/> : <FlaskConical/>}<span className="sm:hidden">Test</span><span className="hidden sm:inline">Send me a test</span>
                                 </Button>
-                                <Button onClick={askToSend} disabled={!gmail.configured || problems.length > 0 || gmail.connecting}>
+                                <Button onClick={askToSend} disabled={problems.length > 0 || gmail.connecting}>
                                     <Send/>Send to {members.length || "…"}
                                 </Button>
                             </div>
@@ -319,6 +353,26 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                     </div>
                 )}
             </div>
+
+            <AlertDialog open={markOpen} onOpenChange={setMarkOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Mark as sent?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Do this after you've sent it from your own email. The update moves to the history{list ? <>, recorded as sent to <span className="font-medium text-foreground">{list.name}</span></> : null},
+                            and the next update can start from it. Nothing is sent by the app. If you mark it too early, you can move it back to drafts.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={async () => {
+                            if (!(await save())) return;
+                            rememberUpdateList(org.id, listId);
+                            await markSent.mutateAsync(update.id);
+                        }}><CheckCheck className="h-4 w-4"/>Mark as sent</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialogContent>

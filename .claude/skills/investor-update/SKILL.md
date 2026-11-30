@@ -32,7 +32,7 @@ Below, **{Company}** means the name from the profile.
 
 Before asking anything new, get the previous update. Take whichever comes first:
 - the user pastes it
-- open the last sent update in this app (Investor updates, then the update) and copy it out
+- the user copies it from this app: open the last update, then **Copy email ▾ → For Claude**. That gives the subject, the text and the HTML.
 - search past chats for "{Company} update"
 - the user says this is the first update
 
@@ -159,7 +159,9 @@ Use this skeleton and keep its styles, so every update looks the same and matche
 
 Return these, in order:
 1. **The subject line.**
-2. **The HTML,** in one code block, ready to paste into the HTML tab. Remind the user to check **Preview** as one or two recipients, then use **Send me a test** before **Send**.
+2. **The HTML,** in one code block, ready to paste into a new draft's **HTML** tab. Remind the user to check **Preview**. Then they finish in one of two ways:
+   - **If the app sends through Gmail:** use **Send me a test**, then **Send**.
+   - **If not:** click **Copy email**, paste it into their mail app with the subject and send it, then click **Mark as sent**.
 3. **A checklist report.** One line per item, each marked ✓ or ⚠:
    - TL;DR and one-liner present
    - every number has a change, or is marked new

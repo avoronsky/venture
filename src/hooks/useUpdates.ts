@@ -190,7 +190,7 @@ export function useUpdates(orgId: string) {
         queryKey: updateKeys.updates(orgId),
         queryFn: async (): Promise<UpdateSummary[]> => {
             const {data, error} = await supabase.from("investor_updates")
-                .select("id, org_id, subject, status, list_id, list_name, sender_email, author_email, created_at, updated_at, sent_at")
+                .select("id, org_id, subject, status, list_id, list_name, sender_email, author_email, created_at, updated_at, sent_at, sent_via")
                 .eq("org_id", orgId).order("created_at", {ascending: false});
             if (error) throw error;
             return (data ?? []) as UpdateSummary[];
@@ -286,7 +286,38 @@ export function useUpdateMutations(orgId: string) {
         onError,
     });
 
-    return {create, saveDraft, remove};
+    const refreshUpdate = (id: string) => {
+        qc.invalidateQueries({queryKey: updateKeys.updates(orgId)});
+        qc.invalidateQueries({queryKey: updateKeys.update(orgId, id)});
+    };
+
+    /** Records a draft that was sent from your own email. It goes to the history; nothing is sent. */
+    const markSent = useMutation({
+        mutationFn: async (id: string) => {
+            const {error} = await supabase.rpc("mark_update_sent", {p_update: id});
+            if (error) throw error;
+        },
+        onSuccess: (_d, id) => {
+            toast.success("Marked as sent", {description: "It's in the history now, ready to start the next update from."});
+            refreshUpdate(id);
+        },
+        onError,
+    });
+
+    /** Undoes Mark as sent: the update becomes a draft again. */
+    const reopen = useMutation({
+        mutationFn: async (id: string) => {
+            const {error} = await supabase.rpc("reopen_manual_update", {p_update: id});
+            if (error) throw error;
+        },
+        onSuccess: (_d, id) => {
+            toast.success("Moved back to drafts");
+            refreshUpdate(id);
+        },
+        onError,
+    });
+
+    return {create, saveDraft, remove, markSent, reopen};
 }
 
 /* ---------- sending ---------- */
