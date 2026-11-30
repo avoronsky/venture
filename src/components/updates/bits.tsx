@@ -24,9 +24,8 @@ export function UpdateStatusPill({status}: {status: UpdateStatus}) {
 /** Which Gmail account sends, with connect and disconnect. */
 export function GmailAccount({compact = false}: {compact?: boolean}) {
     const {configured, sender, connecting, connect, disconnect} = useGmail();
-    if (!configured) {
-        return <span className="text-xs text-muted-foreground">Gmail sending isn't set up (VITE_GOOGLE_CLIENT_ID)</span>;
-    }
+    // Without a Google client ID the app composes only; the copy actions take over.
+    if (!configured) return null;
     if (!sender) {
         return (
             <Button variant="outline" size="sm" onClick={() => connect()} disabled={connecting}>
