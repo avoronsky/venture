@@ -9,6 +9,7 @@ import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {starterUpdate} from "@/lib/updateStarter";
+import {isGmailConfigured} from "@/lib/gmail";
 import {authorLabel} from "@/lib/comments";
 import {subjectLabel} from "@/lib/emailTemplate";
 import {useAuth} from "@/hooks/useAuth";
@@ -37,7 +38,7 @@ export default function Updates() {
     return (
         <AppShell
             title="Investor updates"
-            description={<span>Write updates, send them from your Gmail, and keep a record of every one.</span>}
+            description={<span>Write your monthly update, send it, and keep a record of every one.</span>}
             actions={canEdit && (
                 <>
                     <GmailAccount/>
@@ -58,7 +59,8 @@ export default function Updates() {
                     <Mail className="h-8 w-8 text-muted-foreground"/>
                     <h2 className="text-2xl font-bold tracking-[-0.02em]">Keep your investors in the loop</h2>
                     <p className="max-w-lg text-muted-foreground">
-                        Put the people you report to in a recipient list, write the update here, and send it from your own Gmail.
+                        Write the update here, starting from a structure investors are used to.
+                        {isGmailConfigured ? " Send it from your own Gmail, one personal email per person." : " Copy it into your own email to send it, then mark it as sent."}
                         Everyone gets a personal email, and every update you send is kept here with who received it.
                     </p>
                     {canEdit && (
@@ -99,7 +101,7 @@ export default function Updates() {
                                         <TableRow>
                                             <TableHead>Update</TableHead>
                                             <TableHead className="hidden md:table-cell">From</TableHead>
-                                            <TableHead>Delivered</TableHead>
+                                            <TableHead>Status</TableHead>
                                             <TableHead className="hidden text-right sm:table-cell">Sent</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -111,14 +113,15 @@ export default function Updates() {
                                                     <TableCell className="max-w-[360px]">
                                                         <span className="block font-medium [overflow-wrap:anywhere]">{subjectLabel(u.subject) || "Untitled update"}</span>
                                                         <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                                            <span className="sm:hidden">{when(u.sent_at)} · </span>{u.list_name ?? `from ${u.sender_email}`}
+                                                            <span className="sm:hidden">{when(u.sent_at)} · </span>{u.list_name ?? (u.sent_via === "manual" ? "Sent from your own email" : `from ${u.sender_email}`)}
                                                         </span>
                                                     </TableCell>
-                                                    <TableCell className="hidden text-muted-foreground md:table-cell [overflow-wrap:anywhere]">{u.sender_email}</TableCell>
+                                                    <TableCell className="hidden text-muted-foreground md:table-cell [overflow-wrap:anywhere]">{u.sent_via === "manual" ? "Your own email" : u.sender_email}</TableCell>
                                                     <TableCell>
                                                         <span className="flex flex-wrap items-center gap-2">
                                                             {u.status !== "sent" && <UpdateStatusPill status={u.status}/>}
-                                                            {c && <span className="tabular text-sm">{c.sent} / {c.total}</span>}
+                                                            {u.sent_via === "manual" ? <span className="text-sm text-muted-foreground">Marked as sent</span>
+                                                                : c && <span className="tabular text-sm">{c.sent} / {c.total}</span>}
                                                         </span>
                                                     </TableCell>
                                                     <TableCell className="tabular hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">{when(u.sent_at)}</TableCell>

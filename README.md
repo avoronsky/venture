@@ -88,7 +88,14 @@ All of these rules are enforced in the database with row level security, not onl
 
 ### Investor updates
 
-**Investor updates** in the sidebar is for the regular email you send the people backing you, for example every two weeks. You write the update here, send it from your own Gmail, and keep a record of every update and who got it. It's only for organization **owners**.
+**Investor updates** in the sidebar is for the regular email you send the people backing you, for example once a month. You write the update here, send it, and keep a record of every update. It's only for organization **owners**.
+
+There are two ways to send:
+- **From your Gmail, by the app.** One personal email per person, with a record of who received it. This needs a one-time Google setup ([step 3](#3-set-up-gmail-sending-for-investor-updates)).
+- **From your own mail app.** Until Gmail sending is set up, the app only composes:
+  1. Click **Copy email** to copy the update with its formatting.
+  2. Paste it into a new email in Gmail, Outlook or Apple Mail, and send it from there.
+  3. Back in the app, click **Mark as sent**. The update moves to the history, and the next one can start from it. If you mark it too early, use **Move back to drafts**.
 
 ![Writing an investor update, with a live preview](docs/screenshots/investor-update-composer.png)
 
@@ -101,7 +108,21 @@ All of these rules are enforced in the database with row level security, not onl
   - **Write:** edit it the way it looks, with headings, bold, lists and links. You can also paste straight from Google Docs or Word.
   - **HTML:** edit the source directly.
   
-  A live preview shows the email as a chosen person on the list will get it, at desktop or phone width. On wide screens the editor and preview sit side by side. On smaller screens, one **Write / HTML / Preview** switch moves between them. The **Send** bar stays at the bottom of the screen. A new update starts from a template with the usual sections: TL;DR, key numbers, highlights, challenges, and how investors can help. Drafts save as you type.
+  A live preview shows the email as a chosen person on the list will get it, or as **Anyone**, where personal fields show their fallbacks; that's what a copied email uses. You can preview at desktop or phone width. On wide screens the editor and preview sit side by side. On smaller screens, one **Write / HTML / Preview** switch moves between them. The action bar stays at the bottom of the screen. Drafts save as you type.
+- **A consistent structure.** A new update starts from a pre-seed template, the same structure the [Claude skill](#writing-the-update-with-claude) uses:
+  1. TL;DR
+  2. A one-line company description
+  3. Highlights
+  4. Numbers (cash, burn, runway, team, round), each with its change since last time
+  5. Product & technology
+  6. Market & end users
+  7. Last month's commitments
+  8. Challenges
+  9. Next month
+  10. How you can help
+  
+  To keep the next update in the same shape, open the last one and click **Start the next update from this one**.
+- **Copy.** **Copy email** copies the update with its formatting, to paste into a mail app. Its menu can also copy just the subject, the HTML source, or **For Claude**: the subject, text and HTML together, to paste into Claude with this month's notes so it can write or polish the next update.
 - **Personal emails.** Each person gets their own email, so nobody sees the other recipients.
   - `{{first_name}}`, `{{name}}`, `{{firm}}` and `{{email}}` are filled in for each person, in the subject and the body. Insert them with the **{ }** buttons.
   - Text after a `|` is used when a value is empty, for example `Hi {{first_name|there}},`.
@@ -125,7 +146,7 @@ The app never stores a Google token. When you send, Google gives the open tab a 
 
 Owner-only access is enforced in the database, not only in the menu. For editors and viewers, the lists, updates and delivery history tables return nothing, and the send functions refuse them.
 
-Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gmail-sending-for-investor-updates). Until it's done, the composer works but shows that sending isn't set up.
+Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gmail-sending-for-investor-updates). Until it's done, the app shows the copy and **Mark as sent** actions instead of **Send**.
 
 ### Writing the update with Claude
 
@@ -136,7 +157,7 @@ The repo includes a Claude skill, `.claude/skills/investor-update/`, for writing
 3. Runs a confidentiality check.
 4. Returns a subject and email HTML that you paste into the composer's **HTML** tab.
 
-To polish a draft you've already written, paste the draft and ask Claude to polish it.
+To give Claude last month's update, open it and choose **For Claude** in the **Copy email** menu. To polish a draft, choose **For Claude** on the draft and ask Claude to polish it. Paste the result into the composer's **HTML** tab.
 
 Your company's name, one-liner, links and any extra confidentiality rules go in `.claude/skills/investor-update/company.md`. Copy it from `company.example.md`. The file is git-ignored, so company details stay out of this public repo. Claude Code picks the skill up automatically when you work in this repo.
 
