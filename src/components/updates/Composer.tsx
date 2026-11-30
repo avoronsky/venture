@@ -1,6 +1,6 @@
 import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Link, useNavigate} from "react-router-dom";
-import {AlertTriangle, Braces, Check, CheckCheck, Code2, Eye, FlaskConical, Loader2, Monitor, PenLine, Send, Smartphone, Trash2} from "lucide-react";
+import {AlertTriangle, Braces, Check, CheckCheck, Code2, Eye, FlaskConical, ListOrdered, Loader2, Monitor, PenLine, RefreshCw, Send, Smartphone, Trash2} from "lucide-react";
 import {toast} from "sonner";
 import {useOrg} from "@/hooks/useOrg";
 import {useGmail} from "@/hooks/useGmail";
@@ -9,6 +9,8 @@ import type {SendRunner} from "@/hooks/useSendRunner";
 import {EmailPreview, Segmented, VisualEditor} from "@/components/updates/EmailFrame";
 import {GmailAccount, SendProgressBar} from "@/components/updates/bits";
 import {CopyMenu} from "@/components/updates/CopyMenu";
+import {MarketStatusOptions, StepForm} from "@/components/updates/StepForms";
+import {ReviewChecklist, StepCard, StepRail} from "@/components/updates/StepRail";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -28,6 +30,7 @@ import {
 import {blankPlaceholders, PLACEHOLDERS, type RecipientFields, renderTemplate, unknownPlaceholders} from "@/lib/emailTemplate";
 import {sendGmail} from "@/lib/gmail";
 import type {InvestorUpdate} from "@/lib/types";
+import {type Builder, emptyBuilder, readBuilder, renderBuilder, type StepId, subjectFor} from "@/lib/updateBuilder";
 import {cn} from "@/lib/utils";
 
 const SAMPLE: RecipientFields = {email: "ann@example.com", name: "Ann Lee", firm: "Example Capital"};
@@ -38,9 +41,13 @@ const NO_LIST = "none";
 /** Editor and preview: tall enough to write in, leaving room for the sticky bar. */
 const PANE_HEIGHT = "h-[60svh] min-h-[380px] xl:h-[64svh]";
 
-type Saved = Pick<InvestorUpdate, "subject" | "body_html" | "list_id">;
+type Saved = Pick<InvestorUpdate, "subject" | "body_html" | "list_id"> & {builder: Builder | null};
 
-/** Writing a draft: recipients, subject, body (visual or HTML), a live personalized preview, test and send. */
+/**
+ * Writing a draft. Built step by step (Basics … Sign-off), each step generating its part of the email, then
+ * Review & polish with the visual or HTML editor. Updates written as HTML (before the builder, or pasted from
+ * Claude) open straight in the editor. A live personalized preview, copy, mark as sent, test and send.
+ */
 export function Composer({update, runner}: {update: InvestorUpdate; runner: SendRunner}) {
     const {org} = useOrg();
     const navigate = useNavigate();
@@ -50,6 +57,11 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     const {saveDraft, remove, markSent} = useUpdateMutations(org.id);
 
     const [subject, setSubject] = useState(update.subject);
+    const [builder, setBuilder] = useState<Builder | null>(() => readBuilder(update.builder));
+    const [step, setStep] = useState<StepId>(() => (readBuilder(update.builder) ? "basics" : "review"));
+    const [rebuildOpen, setRebuildOpen] = useState(false);
+    const building = Boolean(builder) && step !== "review";
+    const [useBuilderOpen, setUseBuilderOpen] = useState(false);
     const [html, setHtml] = useState(update.body_html);
     const [listId, setListId] = useState<string | null>(update.list_id);
     const [mode, setMode] = useState<"visual" | "html">("visual");
@@ -62,14 +74,15 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     const [testing, setTesting] = useState(false);
 
     /* ---- autosave ---- */
-    const saved = useRef<Saved>({subject: update.subject, body_html: update.body_html, list_id: update.list_id});
+    const saved = useRef<Saved>({subject: update.subject, body_html: update.body_html, list_id: update.list_id, builder});
     const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving">("saved");
-    const current = useMemo<Saved>(() => ({subject, body_html: html, list_id: listId}), [subject, html, listId]);
+    const current = useMemo<Saved>(() => ({subject, body_html: html, list_id: listId, builder}), [subject, html, listId, builder]);
     const changes = useCallback((): Partial<Saved> => {
         const c: Partial<Saved> = {};
         if (current.subject !== saved.current.subject) c.subject = current.subject;
         if (current.body_html !== saved.current.body_html) c.body_html = current.body_html;
         if (current.list_id !== saved.current.list_id) c.list_id = current.list_id;
+        if (current.builder !== saved.current.builder) c.builder = current.builder;
         return c;
     }, [current]);
 
@@ -101,6 +114,38 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
         saveRef.current = save;
     }, [save]);
     useEffect(() => () => void saveRef.current(), []);
+
+    /* ---- the builder writes the email ---- */
+    // Until the email is edited by hand, every change to a step regenerates it. The subject follows the month
+    // for as long as it's the generated one.
+    const autoSubject = useRef(builder ? subjectFor(org.name, builder) : null);
+    useEffect(() => {
+        if (!builder || builder.polished) return;
+        const h = renderBuilder(builder, org.name);
+        if (h !== html) {
+            setHtml(h);
+            setVisualKey((k) => k + 1); // so an open visual editor shows the rebuilt email
+        }
+    }, [builder, org.name, html]);
+    useEffect(() => {
+        if (!builder) return;
+        const next = subjectFor(org.name, builder);
+        if (autoSubject.current !== next) {
+            setSubject((s) => (s === autoSubject.current || !s.trim() ? next : s));
+            autoSubject.current = next;
+        }
+    }, [builder, org.name]);
+    const setB = useCallback((patch: (b: Builder) => Builder) => setBuilder((b) => (b ? patch(b) : b)), []);
+    // Editing in Review & polish detaches the email from the steps until it's rebuilt.
+    const editHtml = useCallback((h: string) => {
+        setHtml(h);
+        setBuilder((b) => (b && !b.polished ? {...b, polished: true} : b));
+    }, []);
+    const goStep = (s: StepId) => {
+        setStep(s);
+        setPane("edit");
+        window.scrollTo({top: 0, behavior: "smooth"});
+    };
 
     /* ---- recipients and preview ---- */
     const list = lists.find((l) => l.id === listId);
@@ -188,93 +233,140 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
     const htmlArea = useRef<HTMLTextAreaElement>(null);
     const insertIntoHtml = (text: string) => {
         const el = htmlArea.current;
-        if (!el) return setHtml((h) => h + text);
+        if (!el) return editHtml(html + text);
         const {selectionStart: a, selectionEnd: b} = el;
-        setHtml(el.value.slice(0, a) + text + el.value.slice(b));
+        editHtml(el.value.slice(0, a) + text + el.value.slice(b));
         requestAnimationFrame(() => {
             el.focus();
             el.setSelectionRange(a + text.length, a + text.length);
         });
     };
 
-    return (
-        <div className="flex flex-col gap-4 sm:gap-5">
-            {/* Recipients and subject: same label, control and hint rows in both columns so they line up */}
-            <div className="grid gap-x-4 gap-y-4 rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label htmlFor="update-list" className="text-xs text-muted-foreground">To</Label>
-                    <Select value={listId ?? NO_LIST} onValueChange={(v) => setListId(v === NO_LIST ? null : v)}>
-                        <SelectTrigger id="update-list"><SelectValue placeholder="Choose a list"/></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={NO_LIST} disabled>Choose a list</SelectItem>
-                            {lists.map((l) => (
-                                <SelectItem key={l.id} value={l.id}>{l.name} · {membersByList?.get(l.id)?.length ?? 0}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <span className="min-h-4 text-xs text-muted-foreground">
-                        {!gmail.configured ? "Optional: personalizes the preview, and is kept in the history. "
-                            : list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
-                        <Link to={`/o/${org.id}/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
-                            {lists.length ? "Edit lists" : "Create one"}
-                        </Link>
-                    </span>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                    <Label htmlFor="update-subject" className="text-xs text-muted-foreground">Subject</Label>
-                    <div className="relative">
-                        <Input id="update-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)}
-                               placeholder="Investor update · November 2026" className="pr-10"/>
-                        <span className="absolute inset-y-0 right-1 flex items-center">
-                            {placeholderMenu((t) => setSubject((s) => s + t),
-                                <Button variant="ghost" size="icon" className="h-7 w-7" title="Add a personal field, like the first name" aria-label="Add a personal field to the subject"><Braces/></Button>)}
+    // Who it goes to and its subject: at the top for updates written as HTML, in the Basics step for built ones.
+    const toAndSubject = (nested: boolean) => (
+                    <div className={cn("grid gap-x-4 gap-y-4", nested ? "" : "rounded-lg border bg-card p-4 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]")}>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label htmlFor="update-list" className="text-xs text-muted-foreground">To</Label>
+                        <Select value={listId ?? NO_LIST} onValueChange={(v) => setListId(v === NO_LIST ? null : v)}>
+                            <SelectTrigger id="update-list"><SelectValue placeholder="Choose a list"/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={NO_LIST} disabled>Choose a list</SelectItem>
+                                {lists.map((l) => (
+                                    <SelectItem key={l.id} value={l.id}>{l.name} · {membersByList?.get(l.id)?.length ?? 0}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <span className="min-h-4 text-xs text-muted-foreground">
+                            {!gmail.configured ? "Optional: personalizes the preview, and is kept in the history. "
+                                : list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
+                            <Link to={`/o/${org.id}/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
+                                {lists.length ? "Edit lists" : "Create one"}
+                            </Link>
                         </span>
                     </div>
-                    {/* An empty line on wide screens keeps both columns the same height */}
-                    <span className={cn("min-h-4 truncate text-xs text-muted-foreground", subject === renderedSubject && "hidden md:block")}>
-                        {subject !== renderedSubject ? <>Arrives as: {renderedSubject}</> : "\u00a0"}
-                    </span>
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label htmlFor="update-subject" className="text-xs text-muted-foreground">Subject</Label>
+                        <div className="relative">
+                            <Input id="update-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)}
+                                   placeholder="Investor update · November 2026" className="pr-10"/>
+                            <span className="absolute inset-y-0 right-1 flex items-center">
+                                {placeholderMenu((t) => setSubject((s) => s + t),
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Add a personal field, like the first name" aria-label="Add a personal field to the subject"><Braces/></Button>)}
+                            </span>
+                        </div>
+                        {/* An empty line on wide screens keeps both columns the same height */}
+                        <span className={cn("min-h-4 truncate text-xs text-muted-foreground", subject === renderedSubject && "hidden md:block")}>
+                            {subject !== renderedSubject ? <>Arrives as: {renderedSubject}</> : "\u00a0"}
+                        </span>
+                    </div>
                 </div>
-            </div>
+    );
+
+    return (
+        <div className="flex flex-col gap-4 sm:gap-5">
+            {!builder && toAndSubject(false)}
+            {builder && <StepRail b={builder} step={step} onStep={goStep}/>}
+            <MarketStatusOptions/>
 
             {/* Below xl: one pane at a time, chosen with one control. From xl: editor and preview side by side. */}
             <div className="flex items-center justify-between gap-2 xl:hidden">
-                <Segmented label="Show" value={pane === "preview" ? "preview" : mode} onChange={(v) => {
-                    if (v === "preview") return setPane("preview");
-                    setPane("edit");
-                    if (v !== mode) switchMode(v);
-                }} options={[
-                    {value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
-                    {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"},
-                    {value: "preview", label: <><Eye/>Preview</>, title: "See it as a recipient will"},
-                ]}/>
+                {building ? (
+                    <Segmented label="Show" value={pane === "preview" ? "preview" : "steps"} onChange={(v) => setPane(v === "preview" ? "preview" : "edit")}
+                               options={[{value: "steps", label: <><ListOrdered/>Step</>}, {value: "preview", label: <><Eye/>Preview</>, title: "See the email so far"}]}/>
+                ) : (
+                    <Segmented label="Show" value={pane === "preview" ? "preview" : mode} onChange={(v) => {
+                        if (v === "preview") return setPane("preview");
+                        setPane("edit");
+                        if (v !== mode) switchMode(v);
+                    }} options={[
+                        {value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
+                        {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"},
+                        {value: "preview", label: <><Eye/>Preview</>, title: "See it as a recipient will"},
+                    ]}/>
+                )}
                 <SaveIndicator state={saveState}/>
             </div>
 
             <div className="grid gap-5 xl:grid-cols-2">
-                {/* Editor */}
-                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "edit" && "hidden xl:flex")} aria-label="Editor">
-                    <div className="hidden h-8 items-center justify-between gap-2 xl:flex">
-                        <Segmented label="Editor" value={mode} onChange={switchMode}
-                                   options={[{value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
-                                       {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"}]}/>
-                        <SaveIndicator state={saveState}/>
-                    </div>
-                    {mode === "visual" ? (
-                        <VisualEditor key={`${update.id}:${visualKey}`} initialHtml={html} onChange={setHtml} className={PANE_HEIGHT}
-                                      toolbarExtra={(insert) => placeholderMenu(insert)}/>
+                {/* Editor: the current step, or Review & polish */}
+                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "edit" && "hidden xl:flex")} aria-label={building ? "Step" : "Editor"}>
+                    {building && builder ? (
+                        <>
+                            <div className="hidden h-8 items-center justify-between gap-2 xl:flex">
+                                <span className="text-[13px] text-muted-foreground">Fill in each step. The email on the right builds itself.</span>
+                                <SaveIndicator state={saveState}/>
+                            </div>
+                            {builder.polished && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
+                                    <span>You edited the email by hand, so changes here don't show in it yet.</span>
+                                    <Button size="sm" variant="outline" onClick={() => setRebuildOpen(true)}><RefreshCw/>Rebuild email</Button>
+                                </div>
+                            )}
+                            <StepCard step={step} onStep={goStep}>
+                                {step === "basics" && toAndSubject(true)}
+                                <StepForm step={step} b={builder} set={setB}/>
+                            </StepCard>
+                        </>
                     ) : (
-                        <div className={cn("flex flex-col overflow-hidden rounded-lg border", PANE_HEIGHT)}>
-                            <div className="flex items-center justify-end border-b bg-card px-1.5 py-1">{placeholderMenu(insertIntoHtml)}</div>
-                            <Textarea ref={htmlArea} value={html} onChange={(e) => setHtml(e.target.value)} spellCheck={false}
-                                      aria-label="HTML source"
-                                      className="min-h-0 flex-1 resize-none rounded-none border-0 font-mono text-[12.5px] leading-relaxed shadow-none focus-visible:ring-0"/>
-                        </div>
+                        <>
+                            {builder ? (
+                                <ReviewChecklist b={builder} onStep={goStep}/>
+                            ) : (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                                    <span className="text-muted-foreground">This update is written as HTML.</span>
+                                    <Button size="sm" variant="outline" onClick={() => setUseBuilderOpen(true)}><ListOrdered/>Build it step by step</Button>
+                                </div>
+                            )}
+                            <div className="hidden h-8 items-center justify-between gap-2 xl:flex">
+                                <Segmented label="Editor" value={mode} onChange={switchMode}
+                                           options={[{value: "visual", label: <><PenLine/>Write</>, title: "Edit it the way it looks; paste from Google Docs or Word"},
+                                               {value: "html", label: <><Code2/>HTML</>, title: "Edit the HTML source"}]}/>
+                                <span className="flex items-center gap-3">
+                                    {builder?.polished && (
+                                        <button type="button" onClick={() => setRebuildOpen(true)} className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                                            <RefreshCw className="h-3 w-3"/>Rebuild from the steps
+                                        </button>
+                                    )}
+                                    <SaveIndicator state={saveState}/>
+                                </span>
+                            </div>
+                    {mode === "visual" ? (
+                            <VisualEditor key={`${update.id}:${visualKey}`} initialHtml={html} onChange={editHtml} className={PANE_HEIGHT}
+                                          toolbarExtra={(insert) => placeholderMenu(insert)}/>
+                        ) : (
+                            <div className={cn("flex flex-col overflow-hidden rounded-lg border", PANE_HEIGHT)}>
+                                <div className="flex items-center justify-end border-b bg-card px-1.5 py-1">{placeholderMenu(insertIntoHtml)}</div>
+                                <Textarea ref={htmlArea} value={html} onChange={(e) => editHtml(e.target.value)} spellCheck={false}
+                                          aria-label="HTML source"
+                                          className="min-h-0 flex-1 resize-none rounded-none border-0 font-mono text-[12.5px] leading-relaxed shadow-none focus-visible:ring-0"/>
+                            </div>
+                        )}
+                        </>
                     )}
                 </section>
 
                 {/* Preview */}
-                <section className={cn("flex min-w-0 flex-col gap-2", pane !== "preview" && "hidden xl:flex")} aria-label="Preview">
+                <section className={cn("flex min-w-0 flex-col gap-2 xl:sticky xl:top-4 xl:self-start", pane !== "preview" && "hidden xl:flex")} aria-label="Preview">
                     <div className="flex h-8 items-center justify-between gap-2">
                         {members.length > 0 || !gmail.configured ? (
                             <Select value={previewAs === ANYONE ? ANYONE_KEY : previewAs.email} onValueChange={setPreviewEmail}>
@@ -353,6 +445,40 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                     </div>
                 )}
             </div>
+
+            <AlertDialog open={rebuildOpen} onOpenChange={setRebuildOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Rebuild the email from the steps?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            The email is generated again from what's in the steps. Changes you made by hand in Review &amp; polish are replaced.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => setB((b) => ({...b, polished: false}))}>Rebuild</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={useBuilderOpen} onOpenChange={setUseBuilderOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Build this update step by step?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            You'll fill in the update section by section, and the email is generated from your answers. The current email
+                            is replaced, so copy anything you want to keep first.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => {
+                            setBuilder(emptyBuilder());
+                            goStep("basics");
+                        }}>Start building</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog open={markOpen} onOpenChange={setMarkOpen}>
                 <AlertDialogContent>

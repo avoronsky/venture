@@ -122,7 +122,7 @@ When in doubt, generalize it and ask. List everything you removed or generalized
 - inline styles only: no scripts, no external CSS
 - no images unless the user gives URLs
 
-Use this skeleton and keep its styles, so every update looks the same and matches the app's starter template:
+Use this skeleton and keep its styles, so every update looks the same and matches the emails the app's step-by-step builder generates:
 
 ```html
 <!DOCTYPE html>
@@ -173,6 +173,10 @@ Return these, in order:
    - word count within the limit
    - any `[TODO: …]` left
 4. **Notes for next time.** This update's numbers, commitments and open asks, as a compact list.
+
+## When the update will be built in the app
+
+The app has a step-by-step builder with the same sections as this framework (Basics, Highlights, Numbers, Product & technology, Market & end users, Last month's commitments, Challenges, Next month, How investors can help, Sign-off & links). It carries numbers, commitments and open asks over from the last built update. If the user prefers to fill it in there, give them the content step by step instead of HTML: under each step's name, the exact lines to type into its fields.
 
 ## Polishing an existing draft
 

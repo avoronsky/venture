@@ -52,11 +52,13 @@ export function VisualEditor({initialHtml, onChange, toolbarExtra, className}: V
         changeRef.current = onChange;
     }, [onChange]);
 
+    // Only report changes the person made: loading and re-serializing the document isn't an edit.
+    const dirty = useRef(false);
     const doc = () => frame.current?.contentDocument ?? null;
     const flush = () => {
         window.clearTimeout(timer.current);
         const d = doc();
-        if (d?.body) changeRef.current(serialize(d));
+        if (d?.body && dirty.current) changeRef.current(serialize(d));
     };
 
     // Write the document into the frame once, imperatively: no srcdoc, so nothing reloads it while typing.
@@ -69,13 +71,15 @@ export function VisualEditor({initialHtml, onChange, toolbarExtra, className}: V
         d.write(initialRef.current);
         d.close();
         d.designMode = "on";
+        dirty.current = false;
         const schedule = () => {
+            dirty.current = true;
             window.clearTimeout(timer.current);
             timer.current = window.setTimeout(() => d.body && changeRef.current(serialize(d)), 400);
         };
         const save = () => {
             window.clearTimeout(timer.current);
-            if (d.body) changeRef.current(serialize(d));
+            if (d.body && dirty.current) changeRef.current(serialize(d));
         };
         d.addEventListener("input", schedule);
         win.addEventListener("blur", save);
@@ -91,6 +95,7 @@ export function VisualEditor({initialHtml, onChange, toolbarExtra, className}: V
         if (!d) return;
         frame.current?.contentWindow?.focus();
         d.execCommand(command, false, value);
+        dirty.current = true;
         flush();
     };
     const insert = (text: string) => exec("insertText", text);

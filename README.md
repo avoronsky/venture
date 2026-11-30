@@ -97,31 +97,40 @@ There are two ways to send:
   2. Paste it into a new email in Gmail, Outlook or Apple Mail, and send it from there.
   3. Back in the app, click **Mark as sent**. The update moves to the history, and the next one can start from it. If you mark it too early, use **Move back to drafts**.
 
-![Writing an investor update, with a live preview](docs/screenshots/investor-update-composer.png)
+![Building an investor update step by step: last month's commitments carried over, with the email building itself on the right](docs/screenshots/investor-update-composer.png)
 
 - **Recipient lists.** **Recipient lists** holds named lists, such as *Current investors* or *Warm prospects*. You can add people in two ways:
   - **From your pipelines.** By default the picker shows contacts at investors that committed or closed. You can filter by any stage and round, and search.
   - **By pasting addresses.** A line can be `ann@fund.vc`, `Ann Lee <ann@fund.vc>`, or a row copied from a spreadsheet with name, firm and email.
   
   Each person's name and firm can be edited on the list.
-- **Composer.** You can edit the update two ways:
+- **Step-by-step builder.** A new update opens as an ordered list of steps along the top:
+  1. Basics: recipients, subject, month, TL;DR and the company one-liner
+  2. Highlights
+  3. Numbers
+  4. Product & technology
+  5. Market & end users
+  6. Last month's commitments
+  7. Challenges
+  8. Next month
+  9. How investors can help
+  10. Sign-off & links
+  11. Review & polish
+  
+  Each step says what goes there and how many items to aim for, and shows a check once it's filled in. The email builds itself in the preview as you type. Rows can be added, reordered and removed; in a list, Enter starts the next row.
+  - **Numbers:** write them as you'd say them ($1.2M, $85k, 14 months). The change since last update is worked out for you, and runway can be filled in from cash ÷ burn.
+  - **Review & polish:** lists anything missing, with a link to its step, plus a reminder to check what's safe to forward. You can then fix the email by hand in the editor. Once you've edited it by hand, changing a step no longer changes the email until you click **Rebuild email**.
+- **Carried over to next month.** Click **New update**, or **Start the next update from this one** on a sent update. The new draft keeps:
+  - each number's last value, so the change shows;
+  - last month's **Next month** items, as commitments to mark done, slipped or dropped;
+  - asks still open, which you can mark resolved, with an optional thank-you;
+  - the market list, the one-liner, the sign-off and the links.
+- **Editing the email directly.** In Review & polish, and for updates written as HTML, you can edit the update two ways:
   - **Write:** edit it the way it looks, with headings, bold, lists and links. You can also paste straight from Google Docs or Word.
   - **HTML:** edit the source directly.
   
   A live preview shows the email as a chosen person on the list will get it, or as **Anyone**, where personal fields show their fallbacks; that's what a copied email uses. You can preview at desktop or phone width. On wide screens the editor and preview sit side by side. On smaller screens, one **Write / HTML / Preview** switch moves between them. The action bar stays at the bottom of the screen. Drafts save as you type.
-- **A consistent structure.** A new update starts from a pre-seed template, the same structure the [Claude skill](#writing-the-update-with-claude) uses:
-  1. TL;DR
-  2. A one-line company description
-  3. Highlights
-  4. Numbers (cash, burn, runway, team, round), each with its change since last time
-  5. Product & technology
-  6. Market & end users
-  7. Last month's commitments
-  8. Challenges
-  9. Next month
-  10. How you can help
-  
-  To keep the next update in the same shape, open the last one and click **Start the next update from this one**.
+- **A consistent structure.** The builder follows the same pre-seed monthly structure as the [Claude skill](#writing-the-update-with-claude), so a built update and one Claude writes look the same. An update pasted from Claude into the **HTML** tab is edited directly; **Build it step by step** switches it to the builder.
 - **Copy.** **Copy email** copies the update with its formatting, to paste into a mail app. Its menu can also copy just the subject, the HTML source, or **For Claude**: the subject, text and HTML together, to paste into Claude with this month's notes so it can write or polish the next update.
 - **Personal emails.** Each person gets their own email, so nobody sees the other recipients.
   - `{{first_name}}`, `{{name}}`, `{{firm}}` and `{{email}}` are filled in for each person, in the subject and the body. Insert them with the **{ }** buttons.
@@ -340,7 +349,7 @@ src/
                                  useUpdates (lists, updates, sending), useGmail, useSendRunner
   lib/                           pure helpers with unit tests: stages and money, comments, contacts, rounds, websites, CSV,
                                  email placeholders, pasted recipients, MIME messages; gmail.ts talks to Google;
-                                 updateStarter.ts is the new-update template; legal.ts holds the operator details
+                                 updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
                                  Updates, UpdatePage, RecipientLists, Privacy, Terms
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
