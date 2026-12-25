@@ -69,7 +69,7 @@ People sign in with Google. A new user belongs to no organization and is asked t
 
 Each organization has a **main currency** (default USD), set by an owner in **People & settings**. Every round in the organization shows targets, caps, check sizes and amounts in it. Changing it relabels figures; it doesn't convert them. Your personal investor database is shared across organizations, so its minimum checks are shown without a currency symbol.
 
-| Role   | Can see the pipeline | Can change investors, comments and rounds | Can manage people, rename or delete the organization | Investor updates and recipient lists |
+| Role   | Can see the pipeline | Can change investors, comments and rounds | Can manage people, rename or delete the organization | Investor updates, recipient lists and cap table |
 |--------|----------------------|-------------------------------------------|------------------------------------------------------|--------------------------------------|
 | Owner  | ✓                    | ✓                                         | ✓                                                    | ✓                                    |
 | Editor | ✓                    | ✓                                         |                                                      |                                      |
@@ -80,7 +80,7 @@ The rules:
 - Every organization always keeps at least one owner.
 - Anyone can edit their own comments. The author or an owner can delete a comment.
 - Only owners can delete a round or the organization.
-- Only owners can see and use investor updates and recipient lists. Editors and viewers don't see them in the menu.
+- Only owners can see and use investor updates, recipient lists and the cap table. Editors and viewers don't see them in the menu.
 
 All of these rules are enforced in the database with row level security, not only hidden in the interface. A user can never read or change another organization's data, or another user's investor database.
 
@@ -156,6 +156,19 @@ The app never stores a Google token. When you send, Google gives the open tab a 
 Owner-only access is enforced in the database, not only in the menu. For editors and viewers, the lists, updates and delivery history tables return nothing, and the send functions refuse them.
 
 Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gmail-sending-for-investor-updates). Until it's done, the app shows the copy and **Mark as sent** actions instead of **Send**.
+
+### Cap table
+
+**Cap table** in the sidebar shows who holds shares in the company. It's only for organization **owners**, and the database enforces that.
+
+- **Ledger.** You record what happened: shares issued, transferred or cancelled, with the date, an optional price and a note. The cap table is worked out from those entries.
+- **Any date.** Change **As of** to see holdings and ownership on that day.
+- **Holders** can be founders, investors, employees, advisors or others. You can add an investor that committed or closed from your pipeline. The holder stays if you later delete that round.
+- **Share classes** each have a nominal value, and get their own column once there's more than one.
+- **No silent edits.** An entry can't be changed or deleted. **Void** a mistake: it stops counting and stays in the ledger, crossed out. The database refuses anything that would leave a holder with fewer than zero shares on any date.
+- **Export** downloads the table as CSV.
+
+It covers issued shares only. SAFEs and options aren't included yet.
 
 ### Writing the update with Claude
 
@@ -316,6 +329,8 @@ npm test               # Node's built-in test runner over src/lib/*.test.ts
 npm run build
 ```
 
+`supabase/tests/run.sh` applies every migration to a new database and tests the access rules. It needs a local or throwaway Postgres server, set with the usual `PGHOST`, `PGUSER` and `PGPASSWORD` variables. CI runs it too. Don't point it at your Supabase project.
+
 ## How it's built
 
 - **React 19 + TypeScript**, built with **Vite** using `@vitejs/plugin-react-swc`.
@@ -343,6 +358,7 @@ src/
   components/comments/           CommentTimeline, shared by pipelines and the database
   components/contacts/           ContactsEditor and InvestorLinks, shared by pipelines and the database
   components/updates/            Composer, SentUpdate, EmailFrame (preview and visual editor), PipelinePicker
+  components/equity/             forms for holders, share classes and ledger entries
   components/ui/                 shadcn/ui primitives
   hooks/                         useAuth, useOrganizations, useOrg, useRounds, useCurrentRound,
                                  usePipeline (queries, mutations, realtime), useMyInvestors,
@@ -352,6 +368,7 @@ src/
                                  updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
                                  Updates, UpdatePage, RecipientLists, Privacy, Terms
+supabase/tests/                  database tests: access rules and the share ledger
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
 docs/screenshots/                images used in this README
 .github/workflows/               CI, GitHub Pages deploy, database migrations
@@ -369,6 +386,7 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/updates` | Investor updates: drafts and everything sent. Owners only, like the next two |
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
 | `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
+| `/o/:orgId/equity` | Cap table and share ledger. Owners only |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
 | `/investors`, `/investors/:id` | Your private investor database |
 

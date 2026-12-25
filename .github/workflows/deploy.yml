@@ -48,10 +48,28 @@ jobs:
         with:
           path: dist
 
+  database:
+    name: Migrations and access rules
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v6
+      - run: supabase/tests/run.sh
+
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request'
-    needs: check
+    needs: [check, database]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
