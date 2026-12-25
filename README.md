@@ -168,7 +168,19 @@ Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gma
 - **No silent edits.** An entry can't be changed or deleted. **Void** a mistake: it stops counting and stays in the ledger, crossed out. The database refuses anything that would leave a holder with fewer than zero shares on any date.
 - **Export** downloads the table as CSV.
 
-It covers issued shares only. SAFEs and options aren't included yet.
+- **Issued or fully diluted.** *Fully diluted* adds the option pool and what the outstanding SAFEs would convert into.
+
+Options granted to people, and vesting, aren't included yet: the pool counts as a whole.
+
+#### SAFEs
+
+The **SAFEs** tab holds every agreement with its amount, currency, valuation cap, discount, MFN and pro-rata rights.
+
+- **From the pipeline.** Open an investor that committed or closed and click **Add SAFE**. The amount and the round's cap are filled in, and the investor becomes a holder.
+- **Status.** A SAFE is a draft until it has a signing date. It then counts as outstanding until you mark it converted or cancelled. Only drafts can be deleted.
+- **Post-money or pre-money cap.** Post-money is the default: the investor gets amount ÷ cap of everything, including the option pool and all SAFE shares, before new money comes in. With a pre-money cap, the price is the cap ÷ the shares and pool before any SAFE converts.
+- **Estimates only.** The conversion uses caps. It ignores discounts, which depend on the next round's price, and leaves out uncapped SAFEs. Shares are rounded down.
+- **Converting.** Mark the SAFE converted, and record the new shares in the ledger.
 
 ### Writing the update with Claude
 
@@ -358,7 +370,7 @@ src/
   components/comments/           CommentTimeline, shared by pipelines and the database
   components/contacts/           ContactsEditor and InvestorLinks, shared by pipelines and the database
   components/updates/            Composer, SentUpdate, EmailFrame (preview and visual editor), PipelinePicker
-  components/equity/             forms for holders, share classes and ledger entries
+  components/equity/             forms for holders, share classes, ledger entries, pools and SAFEs
   components/ui/                 shadcn/ui primitives
   hooks/                         useAuth, useOrganizations, useOrg, useRounds, useCurrentRound,
                                  usePipeline (queries, mutations, realtime), useMyInvestors,
@@ -368,7 +380,7 @@ src/
                                  updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
                                  Updates, UpdatePage, RecipientLists, Privacy, Terms
-supabase/tests/                  database tests: access rules and the share ledger
+supabase/tests/                  database tests: access rules, the share ledger and SAFEs
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
 docs/screenshots/                images used in this README
 .github/workflows/               CI, GitHub Pages deploy, database migrations
@@ -387,6 +399,7 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
 | `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
+| `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
 | `/investors`, `/investors/:id` | Your private investor database |
 

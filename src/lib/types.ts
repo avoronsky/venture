@@ -229,3 +229,42 @@ export interface ShareEntry {
 }
 
 export type ShareEntryInput = Pick<ShareEntry, "class_id" | "kind" | "from_id" | "to_id" | "shares" | "price_per_share" | "occurred_on" | "note">;
+
+/** One SAFE. A draft until it has a signing date; it becomes shares only when it converts. */
+export interface Safe {
+    id: string;
+    org_id: string;
+    stakeholder_id: string;
+    amount: number;
+    /** Its own currency, for the amount and the cap. It can differ from the organization's. */
+    currency: string;
+    /** Whether the cap includes the shares the SAFEs convert into. */
+    cap_type: "post" | "pre";
+    /** Null = uncapped. */
+    cap: number | null;
+    /** Percent off the next round's price. */
+    discount: number;
+    mfn: boolean;
+    pro_rata: boolean;
+    signed_on: string | null;
+    ended_on: string | null;
+    ended_as: "converted" | "cancelled" | null;
+    note: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export type SafeInput = Omit<Safe, "id" | "org_id" | "created_at" | "updated_at">;
+
+/** Shares set aside for options. */
+export interface OptionPool {
+    id: string;
+    org_id: string;
+    name: string;
+    reserved: number;
+    approved_on: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export type OptionPoolInput = Pick<OptionPool, "name" | "reserved" | "approved_on">;

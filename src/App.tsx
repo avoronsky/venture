@@ -22,6 +22,7 @@ const Updates = lazy(() => import("@/pages/Updates"));
 const UpdatePage = lazy(() => import("@/pages/UpdatePage"));
 const RecipientLists = lazy(() => import("@/pages/RecipientLists"));
 const CapTable = lazy(() => import("@/pages/CapTable"));
+const Safes = lazy(() => import("@/pages/Safes"));
 const InvestorDatabase = lazy(() => import("@/pages/InvestorDatabase"));
 const Privacy = lazy(() => import("@/pages/Privacy"));
 const Terms = lazy(() => import("@/pages/Terms"));
@@ -65,8 +66,9 @@ function App() {
                                         <Route path="updates/:updateId" element={<OwnerOnly><UpdatePage/></OwnerOnly>}/>
                                         <Route path="lists" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
                                         <Route path="lists/:listId" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
-                                        {/* Cap table and its share ledger. Owners only. */}
+                                        {/* Cap table, its share ledger, and SAFEs. Owners only. */}
                                         <Route path="equity" element={<OwnerOnly><CapTable/></OwnerOnly>}/>
+                                        <Route path="equity/safes" element={<OwnerOnly><Safes/></OwnerOnly>}/>
                                         <Route path="settings" element={<OrgSettings/>}/>
                                     </Route>
                                     <Route path="/o" element={<Navigate to="/orgs" replace/>}/>
