@@ -113,7 +113,7 @@ export function ClassForm({first, onDone}: {first: boolean; onDone: () => void})
     const money = useMoney();
     const {addClass} = useEquityMutations(org.id);
     const [name, setName] = useState(first ? "Common" : "");
-    const [nominal, setNominal] = useState("0.01");
+    const [nominal, setNominal] = useState("");
     const value = decimal(nominal);
     return (
         <>
@@ -127,9 +127,9 @@ export function ClassForm({first, onDone}: {first: boolean; onDone: () => void})
                 <Field id="c-name" label="Name">
                     <Input id="c-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)}/>
                 </Field>
-                <Field id="c-nominal" label={money.label("Nominal value per share")} error={value == null ? "Use a number like 0.01" : undefined}
+                <Field id="c-nominal" label={money.label("Nominal value per share")} error={nominal.trim() && value == null ? "Use a number like 1 or 0.01" : undefined}
                        hint="From your articles of association. It can't be changed here later, so check it first.">
-                    <Input id="c-nominal" inputMode="decimal" value={nominal} onChange={(e) => setNominal(e.target.value)}/>
+                    <Input id="c-nominal" required inputMode="decimal" placeholder="1 or 0.01" value={nominal} onChange={(e) => setNominal(e.target.value)}/>
                 </Field>
                 <div><Button type="submit" disabled={!name.trim() || value == null || addClass.isPending}>
                     {addClass.isPending && <Loader2 className="animate-spin"/>}Add class
