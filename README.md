@@ -99,7 +99,7 @@ There are two ways to send:
 
 ![Building an investor update step by step: last month's commitments carried over, with the email building itself on the right](docs/screenshots/investor-update-composer.png)
 
-- **Recipient lists.** **Recipient lists** holds named lists, such as *Current investors* or *Warm prospects*. You can add people in two ways:
+- **Recipient lists.** The **Recipient lists** tab holds named lists, such as *Current investors* or *Warm prospects*. You can add people in two ways:
   - **From your pipelines.** By default the picker shows contacts at investors that committed or closed. You can filter by any stage and round, and search.
   - **By pasting addresses.** A line can be `ann@fund.vc`, `Ann Lee <ann@fund.vc>`, or a row copied from a spreadsheet with name, firm and email.
   
@@ -410,7 +410,7 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/r/:roundId/investors/:id` | The pipeline with an investor open. This is a link you can share. `new` opens the add form |
 | `/o/:orgId/updates` | Investor updates: drafts and everything sent. Owners only, like the next two |
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
-| `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
+| `/o/:orgId/updates/lists`, `/o/:orgId/updates/lists/:id` | Recipient lists for investor updates. `new` opens the create form. The old `/o/:orgId/lists` addresses redirect here |
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
 | `/o/:orgId/equity/options` | Option pools and grants. Owners only |
 | `/o/:orgId/equity/calendar` | Vesting calendar. Owners only |
