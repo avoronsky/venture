@@ -1,10 +1,11 @@
 import {type ReactNode, useState} from "react";
 import {Link, NavLink, useLocation} from "react-router-dom";
 import {useTheme} from "next-themes";
-import {BookUser, Check, ChevronsUpDown, Columns3, ListChecks, LogOut, Mail, Menu, Monitor, Moon, PieChart, Plus, Sun, Users} from "lucide-react";
+import {Award, BookUser, Check, ChevronsUpDown, Columns3, ListChecks, LogOut, Mail, Menu, Monitor, Moon, PieChart, Plus, Sun, Users} from "lucide-react";
 import {useRounds} from "@/hooks/useRounds";
 import {useOptionalRound} from "@/hooks/useCurrentRound";
 import {NewRoundForm} from "@/components/pipeline/NewRoundForm";
+import {useMyEquity} from "@/hooks/useEquity";
 import {useAuth} from "@/hooks/useAuth";
 import {type OrgContextValue, OrgProvider, useOptionalOrg} from "@/hooks/useOrg";
 import {lastOrg, useMyOrganizations} from "@/hooks/useOrganizations";
@@ -123,6 +124,7 @@ function SidebarContents({onNavigate, onNewRound}: {onNavigate?: () => void; onN
     const current = useNavOrg();
     const {data: memberships = []} = useMyOrganizations();
     const {data: rounds = []} = useRounds(current?.org.id);
+    const {data: myGrants = []} = useMyEquity();
     const {theme, setTheme} = useTheme();
     const active = rounds.filter((r) => r.status === "active");
     const closed = rounds.filter((r) => r.status === "closed");
@@ -215,7 +217,12 @@ function SidebarContents({onNavigate, onNewRound}: {onNavigate?: () => void; onN
                 </nav>
             )}
 
-            <nav className="flex flex-col gap-0.5 border-t pt-4" aria-label="Your investors">
+            <nav className="flex flex-col gap-0.5 border-t pt-4" aria-label="Yours">
+                {myGrants.length > 0 && (
+                    <NavLink to="/my-equity" className={navItem} onClick={onNavigate}>
+                        <Award className="h-4 w-4"/>My equity
+                    </NavLink>
+                )}
                 <NavLink to="/investors" className={navItem} onClick={onNavigate}>
                     <BookUser className="h-4 w-4"/>Investor database
                 </NavLink>

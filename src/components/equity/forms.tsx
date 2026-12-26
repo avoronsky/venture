@@ -33,7 +33,8 @@ export function FormHeader({title, description}: {title: string; description: st
 }
 
 /** "0.01" or "0,01"; null when it isn't a number of zero or more. */
-function decimal(text: string): number | null {
+// eslint-disable-next-line react-refresh/only-export-components
+export function decimal(text: string): number | null {
     const s = text.trim().replace(",", ".");
     return /^\d+(\.\d{1,6})?$/.test(s) ? Number(s) : null;
 }
@@ -88,7 +89,7 @@ export function HolderForm({holder, inUse, onDone}: {holder?: Stakeholder; inUse
                         <SelectContent>{Object.entries(HOLDER_KINDS).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}</SelectContent>
                     </Select>
                 </Field>
-                <Field id="h-email" label="Email (optional)">
+                <Field id="h-email" label="Email (optional)" hint="Someone with option grants can sign in with this Google address and see their own signed grants, and nothing else.">
                     <Input id="h-email" type="email" maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)}/>
                 </Field>
                 <div className="flex items-center justify-between gap-2">
@@ -228,14 +229,17 @@ export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}
     const [name, setName] = useState(pool?.name ?? "Option pool");
     const [text, setText] = useState(pool ? formatShares(pool.reserved) : "");
     const [date, setDate] = useState(pool?.approved_on ?? todayISO());
+    const [holdingText, setHolding] = useState(pool?.holding_months ? String(pool.holding_months) : "");
+    const holding = holdingText.trim() ? Number(holdingText) : 0;
+    const holdingBad = !Number.isInteger(holding) || holding < 0 || holding > 120;
     const reserved = parseShares(text);
     return (
         <>
             <FormHeader title={pool ? "Edit option pool" : "Add option pool"} description="Shares set aside for employee and advisor options. They count as fully diluted, not as issued."/>
             <form className="flex flex-col gap-4 px-6 py-5" onSubmit={async (e) => {
                 e.preventDefault();
-                if (!reserved) return;
-                await savePool.mutateAsync({id: pool?.id, values: {name, reserved, approved_on: date}});
+                if (!reserved || holdingBad) return;
+                await savePool.mutateAsync({id: pool?.id, values: {name, reserved, approved_on: date, holding_months: holding}});
                 onDone();
             }}>
                 <Field id="p-name" label="Name"><Input id="p-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)}/></Field>
@@ -243,8 +247,12 @@ export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}
                     <Input id="p-reserved" required inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} placeholder="1,000"/>
                 </Field>
                 <Field id="p-date" label="Approved on"><Input id="p-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)}/></Field>
+                <Field id="p-holding" label="Tax holding period in months (optional)" error={holdingBad ? "Use a whole number from 0 to 120" : undefined}
+                       hint="In some countries, exercising sooner than this after the grant is taxed. Estonia's period is 36. Check yours with your lawyer.">
+                    <Input id="p-holding" inputMode="numeric" value={holdingText} onChange={(e) => setHolding(e.target.value)} placeholder="None"/>
+                </Field>
                 <div className="flex items-center justify-between gap-2">
-                    <Button type="submit" disabled={!name.trim() || !reserved || !date || savePool.isPending}>{savePool.isPending && <Loader2 className="animate-spin"/>}{pool ? "Save" : "Add pool"}</Button>
+                    <Button type="submit" disabled={!name.trim() || !reserved || !date || holdingBad || savePool.isPending}>{savePool.isPending && <Loader2 className="animate-spin"/>}{pool ? "Save" : "Add pool"}</Button>
                     {pool && <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={removePool.isPending} onClick={async () => {
                         await removePool.mutateAsync(pool.id);
                         onDone();
