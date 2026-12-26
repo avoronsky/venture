@@ -1,8 +1,12 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "sonner";
+import {useAuth} from "@/hooks/useAuth";
 import {errorMessage, supabase} from "@/lib/supabase";
 import {normalizeContacts} from "@/lib/contacts";
-import type {OptionPool, OptionPoolInput, Safe, SafeInput, ShareClass, ShareEntry, ShareEntryInput, Stakeholder, StakeholderInput} from "@/lib/types";
+import type {
+    MyGrant, OptionGrant, OptionGrantInput, OptionPool, OptionPoolInput, Safe, SafeInput, ShareClass, ShareEntry, ShareEntryInput, Stakeholder,
+    StakeholderInput, VestingAdjustment, VestingAdjustmentInput,
+} from "@/lib/types";
 
 // Everything lives under [orgId, "equity"], so realtime can refresh it all with one key.
 export const equityKeys = {
@@ -25,27 +29,49 @@ async function fetchAll<T>(table: string, orgId: string, order: string): Promise
     }
 }
 
-/** Everything the cap table is worked out from: holders, share classes, the ledger, SAFEs and option pools. */
+/** Everything the cap table is worked out from: holders, share classes, the ledger, SAFEs, option pools and grants. */
 export function useEquity(orgId: string) {
     return useQuery({
         queryKey: equityKeys.table(orgId),
         queryFn: async () => {
-            const [holders, classes, entries, safes, pools] = await Promise.all([
+            const [holders, classes, entries, safes, pools, grants, adjustments] = await Promise.all([
                 fetchAll<Stakeholder>("stakeholders", orgId, "name"),
                 fetchAll<ShareClass>("share_classes", orgId, "created_at"),
                 fetchAll<ShareEntry>("share_entries", orgId, "occurred_on"),
                 fetchAll<Safe>("safes", orgId, "created_at"),
                 fetchAll<OptionPool>("option_pools", orgId, "approved_on"),
+                fetchAll<OptionGrant>("option_grants", orgId, "vesting_start"),
+                fetchAll<VestingAdjustment>("vesting_adjustments", orgId, "occurred_on"),
             ]);
             return {
                 holders,
                 safes: safes.map((s) => ({...s, amount: Number(s.amount), cap: s.cap == null ? null : Number(s.cap), discount: Number(s.discount) || 0})),
                 pools: pools.map((p) => ({...p, reserved: Number(p.reserved)})),
+                grants: grants.map((g) => ({
+                    ...g, options: Number(g.options), exercise_price: Number(g.exercise_price), ended_vested: g.ended_vested == null ? null : Number(g.ended_vested),
+                })),
+                adjustments: adjustments.map((a) => ({...a, options: a.options == null ? null : Number(a.options)})),
                 classes: classes.map((c) => ({...c, nominal_value: Number(c.nominal_value) || 0})),
                 entries: entries.map((e) => ({
                     ...e, shares: Number(e.shares), price_per_share: e.price_per_share == null ? null : Number(e.price_per_share),
                 })),
             };
+        },
+    });
+}
+
+export type EquityData = NonNullable<ReturnType<typeof useEquity>["data"]>;
+
+/** The signed-in user's own option grants, in any organization. They needn't be a member of it. */
+export function useMyEquity() {
+    const {email} = useAuth();
+    return useQuery({
+        queryKey: ["my-equity", email],
+        enabled: Boolean(email),
+        queryFn: async (): Promise<MyGrant[]> => {
+            const {data, error} = await supabase.rpc("my_equity");
+            if (error) throw error;
+            return (data ?? []) as MyGrant[];
         },
     });
 }
@@ -78,7 +104,7 @@ export function useWonInvestors(orgId: string, enabled: boolean) {
 
 function onError(error: unknown) {
     const code = (error as {code?: string} | null)?.code;
-    toast.error(code === "23505" ? "That name is already used." : code === "23503" ? "It has shares or a SAFE, so it can't be deleted." : errorMessage(error));
+    toast.error(code === "23505" ? "That name is already used." : code === "23503" ? "It's in use by shares, a SAFE or an option grant, so it can't be deleted." : errorMessage(error));
 }
 
 export function useEquityMutations(orgId: string) {
@@ -193,5 +219,49 @@ export function useEquityMutations(orgId: string) {
         onError,
     });
 
-    return {saveHolder, removeHolder, addClass, record, voidEntry, saveSafe, removeSafe, savePool, removePool};
+    const saveGrant = useMutation({
+        mutationFn: async ({id, values}: {id?: string; values: Partial<OptionGrantInput>}) => {
+            const {error} = id
+                ? await supabase.from("option_grants").update(values).eq("id", id).eq("org_id", orgId)
+                : await supabase.from("option_grants").insert({...values, org_id: orgId});
+            if (error) throw error;
+        },
+        onSuccess: () => {
+            toast.success("Grant saved");
+            return onSuccess();
+        },
+        onError,
+    });
+
+    const removeGrant = useMutation({
+        mutationFn: async (id: string) => {
+            const {error} = await supabase.from("option_grants").delete().eq("id", id).eq("org_id", orgId);
+            if (error) throw error;
+        },
+        onSuccess,
+        onError,
+    });
+
+    const addAdjustment = useMutation({
+        mutationFn: async (values: VestingAdjustmentInput) => {
+            const {error} = await supabase.from("vesting_adjustments").insert({...values, org_id: orgId});
+            if (error) throw error;
+        },
+        onSuccess,
+        onError,
+    });
+
+    const removeAdjustment = useMutation({
+        mutationFn: async (id: string) => {
+            const {error} = await supabase.from("vesting_adjustments").delete().eq("id", id).eq("org_id", orgId);
+            if (error) throw error;
+        },
+        onSuccess,
+        onError,
+    });
+
+    return {
+        saveHolder, removeHolder, addClass, record, voidEntry, saveSafe, removeSafe, savePool, removePool,
+        saveGrant, removeGrant, addAdjustment, removeAdjustment,
+    };
 }

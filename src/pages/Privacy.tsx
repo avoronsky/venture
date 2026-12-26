@@ -19,7 +19,7 @@ export default function Privacy() {
                 <li><strong>What you and your teammates enter.</strong> Organizations and their members, fundraising rounds, investors and
                     their contact people (names, roles, email addresses, LinkedIn pages, websites), stages, amounts, comments and notes,
                     your private investor database, recipient lists, investor updates with a record of who each one was sent to,
-                    and the cap table: names, email addresses shareholdings and SAFE terms of founders, investors, employees and advisors.</li>
+                    and the cap table: names, email addresses, shareholdings, SAFE terms and option grants of founders, investors, employees and advisors.</li>
                 <li><strong>Technical information.</strong> Our hosting providers keep standard logs, such as IP addresses, browser type and
                     the time of requests, to run and protect the service.</li>
                 <li><strong>Browser storage.</strong> {app} keeps your sign-in session and a few preferences (theme, last opened organization,
@@ -56,7 +56,7 @@ export default function Privacy() {
             <h2>Who can see your information</h2>
             <ul>
                 <li><strong>Your organization.</strong> Data in an organization is visible to its members, according to their role
-                    (owner, editor or viewer). Investor updates, recipient lists and the cap table are visible to owners only.</li>
+                    (owner, editor or viewer). Investor updates, recipient lists and the cap table are visible to owners only. A person with an option grant can see their own signed grants.</li>
                 <li><strong>Only you.</strong> Your private investor database is visible only to you.</li>
                 <li><strong>Recipients.</strong> People you send an investor update to receive that email from your Gmail address.</li>
                 <li><strong>Service providers</strong> that run {app} for us, under their own privacy and security commitments:

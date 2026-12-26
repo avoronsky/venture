@@ -1,6 +1,6 @@
 // Pure SAFE maths. No app imports so it can be unit-tested with plain Node.
 import type {CapTable} from "./equity";
-import type {OptionPool, Safe} from "./types";
+import type {OptionPool, Safe, ShareEntry} from "./types";
 
 export type SafeStatus = "draft" | "outstanding" | "converted" | "cancelled";
 
@@ -27,6 +27,7 @@ export interface FullyDiluted {
     safeShares: Record<string, number>;
     /** Outstanding SAFEs without a cap. What they convert into depends on the next round's price. */
     uncapped: Safe[];
+    /** The pools without options already exercised, which are issued shares by now. */
     pool: number;
     /** Issued shares + option pool + estimated SAFE shares. */
     total: number;
@@ -35,7 +36,7 @@ export interface FullyDiluted {
 /**
  * Everyone's stake if all outstanding SAFEs converted at their caps that day, before any new money.
  *
- * Base = issued shares + the whole option pool.
+ * Base = issued shares + the whole option pool, less options already exercised.
  *   pre-money cap:   price = cap / base
  *   post-money cap:  price = cap / everything, SAFE shares included, so the SAFE gets exactly amount / cap
  * so  everything = (base + pre-money shares) / (1 − sum of post-money stakes).
@@ -43,8 +44,10 @@ export interface FullyDiluted {
  * Discounts aren't used: they apply to the next round's price, which isn't known yet.
  * Null when the post-money stakes add up to 100% or more.
  */
-export function fullyDiluted(table: CapTable, pools: OptionPool[], safes: Safe[], asOf: string): FullyDiluted | null {
-    const pool = pools.filter((p) => p.approved_on <= asOf).reduce((a, p) => a + p.reserved, 0);
+export function fullyDiluted(table: CapTable, pools: OptionPool[], safes: Safe[], asOf: string, entries: ShareEntry[] = []): FullyDiluted | null {
+    const reserved = pools.filter((p) => p.approved_on <= asOf).reduce((a, p) => a + p.reserved, 0);
+    const exercised = entries.filter((e) => e.grant_id && !e.voided_at && e.occurred_on <= asOf).reduce((a, e) => a + e.shares, 0);
+    const pool = Math.max(0, reserved - exercised);
     const base = table.total + pool;
     const live = safes.filter((s) => safeStatus(s, asOf) === "outstanding");
     const capped = live.filter((s) => s.cap);

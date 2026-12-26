@@ -222,13 +222,15 @@ export interface ShareEntry {
     price_per_share: number | null;
     occurred_on: string;
     note: string;
+    /** Set when the issue is an exercise of this option grant. */
+    grant_id: string | null;
     author_email: string | null;
     created_at: string;
     voided_at: string | null;
     voided_by: string | null;
 }
 
-export type ShareEntryInput = Pick<ShareEntry, "class_id" | "kind" | "from_id" | "to_id" | "shares" | "price_per_share" | "occurred_on" | "note">;
+export type ShareEntryInput = Pick<ShareEntry, "class_id" | "kind" | "from_id" | "to_id" | "shares" | "price_per_share" | "occurred_on" | "note"> & {grant_id?: string};
 
 /** One SAFE. A draft until it has a signing date; it becomes shares only when it converts. */
 export interface Safe {
@@ -263,8 +265,70 @@ export interface OptionPool {
     name: string;
     reserved: number;
     approved_on: string;
+    /** Months from signing during which exercising may cost extra tax. 0 = no such rule. */
+    holding_months: number;
     created_at: string;
     updated_at: string;
 }
 
-export type OptionPoolInput = Pick<OptionPool, "name" | "reserved" | "approved_on">;
+export type OptionPoolInput = Pick<OptionPool, "name" | "reserved" | "approved_on" | "holding_months">;
+
+/** What a grant's vesting is worked out from. Its holder can see all of this. */
+export interface GrantTerms {
+    id: string;
+    options: number;
+    exercise_price: number;
+    /** Null = draft. */
+    signed_on: string | null;
+    vesting_start: string;
+    vesting_months: number;
+    cliff_months: number;
+    /** 1 = monthly, 3 = quarterly, 12 = yearly. */
+    interval_months: number;
+    /** Days to exercise after leaving. */
+    exercise_window_days: number;
+    /** Last day to exercise, whatever happens. */
+    expires_on: string | null;
+    /** When vesting stopped, what the person kept, and the last day to exercise it. */
+    ended_on: string | null;
+    ended_vested: number | null;
+    exercise_until: string | null;
+}
+
+export interface OptionGrant extends GrantTerms {
+    org_id: string;
+    pool_id: string;
+    stakeholder_id: string;
+    class_id: string;
+    note: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export type OptionGrantInput = Omit<OptionGrant, "id" | "org_id" | "created_at" | "updated_at">;
+
+/** accelerate: options that vest that day. pause: days that don't count, up to and including until_on. */
+export interface VestingAdjustment {
+    id: string;
+    org_id: string;
+    grant_id: string;
+    kind: "accelerate" | "pause";
+    occurred_on: string;
+    until_on: string | null;
+    options: number | null;
+    created_at: string;
+}
+
+export type VestingAdjustmentInput = Pick<VestingAdjustment, "grant_id" | "kind" | "occurred_on" | "until_on" | "options">;
+
+/** One of the signed-in user's own grants, from my_equity(). */
+export interface MyGrant {
+    org_id: string;
+    org_name: string;
+    currency: string;
+    class_name: string;
+    holding_months: number;
+    grant: GrantTerms;
+    adjustments: Pick<VestingAdjustment, "grant_id" | "kind" | "occurred_on" | "until_on" | "options">[];
+    exercises: Pick<ShareEntry, "grant_id" | "shares" | "occurred_on" | "voided_at">[];
+}
