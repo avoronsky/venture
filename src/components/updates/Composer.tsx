@@ -259,7 +259,7 @@ export function Composer({update, runner}: {update: InvestorUpdate; runner: Send
                         <span className="min-h-4 text-xs text-muted-foreground">
                             {!gmail.configured ? "Optional: personalizes the preview, and is kept in the history. "
                                 : list ? `${members.length} ${members.length === 1 ? "person" : "people"}, one email each. ` : lists.length ? "" : "No lists yet. "}
-                            <Link to={`/o/${org.id}/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
+                            <Link to={`/o/${org.id}/updates/lists${listId ? `/${listId}` : ""}`} className="underline underline-offset-2 hover:text-foreground">
                                 {lists.length ? "Edit lists" : "Create one"}
                             </Link>
                         </span>
