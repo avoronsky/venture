@@ -1,5 +1,6 @@
 import type {Mandate, Priority, StageId} from "./pipeline";
 import type {Contact} from "./contacts";
+import type {EntryKind, HolderKind} from "./equity";
 
 export type {Contact};
 
@@ -183,3 +184,48 @@ export interface UpdateDelivery {
     sent_at: string | null;
     updated_at: string;
 }
+
+/** A person or firm that holds, or will hold, equity in the organization. */
+export interface Stakeholder {
+    id: string;
+    org_id: string;
+    name: string;
+    kind: HolderKind;
+    email: string;
+    /** The pipeline investor this holder came from, if any. */
+    investor_id: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export type StakeholderInput = Pick<Stakeholder, "name" | "kind" | "email" | "investor_id">;
+
+export interface ShareClass {
+    id: string;
+    org_id: string;
+    name: string;
+    nominal_value: number;
+    created_at: string;
+}
+
+/** One line of the share ledger. It never changes; a mistake is voided and stays visible. */
+export interface ShareEntry {
+    id: number;
+    org_id: string;
+    class_id: string;
+    kind: EntryKind;
+    /** Who gives up shares (transfer, cancel). */
+    from_id: string | null;
+    /** Who receives shares (issue, transfer). */
+    to_id: string | null;
+    shares: number;
+    price_per_share: number | null;
+    occurred_on: string;
+    note: string;
+    author_email: string | null;
+    created_at: string;
+    voided_at: string | null;
+    voided_by: string | null;
+}
+
+export type ShareEntryInput = Pick<ShareEntry, "class_id" | "kind" | "from_id" | "to_id" | "shares" | "price_per_share" | "occurred_on" | "note">;

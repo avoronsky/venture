@@ -1,7 +1,7 @@
 import {type ReactNode, useState} from "react";
 import {Link, NavLink, useLocation} from "react-router-dom";
 import {useTheme} from "next-themes";
-import {BookUser, Check, ChevronsUpDown, Columns3, ListChecks, LogOut, Mail, Menu, Monitor, Moon, Plus, Sun, Users} from "lucide-react";
+import {BookUser, Check, ChevronsUpDown, Columns3, ListChecks, LogOut, Mail, Menu, Monitor, Moon, PieChart, Plus, Sun, Users} from "lucide-react";
 import {useRounds} from "@/hooks/useRounds";
 import {useOptionalRound} from "@/hooks/useCurrentRound";
 import {NewRoundForm} from "@/components/pipeline/NewRoundForm";
@@ -198,6 +198,9 @@ function SidebarContents({onNavigate, onNewRound}: {onNavigate?: () => void; onN
                                 </NavLink>
                                 <NavLink to={`/o/${current.org.id}/lists`} className={navItem} onClick={onNavigate}>
                                     <ListChecks className="h-4 w-4"/>Recipient lists
+                                </NavLink>
+                                <NavLink to={`/o/${current.org.id}/equity`} className={navItem} onClick={onNavigate}>
+                                    <PieChart className="h-4 w-4"/>Cap table
                                 </NavLink>
                             </>
                         )}

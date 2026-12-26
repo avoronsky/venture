@@ -5,6 +5,7 @@ import {errorMessage, supabase} from "@/lib/supabase";
 import {STAGE_BY_ID, type StageId} from "@/lib/pipeline";
 import type {Activity, CommentStats, Investor, InvestorInput} from "@/lib/types";
 import {roundKeys} from "@/hooks/useRounds";
+import {equityKeys} from "@/hooks/useEquity";
 import {normalizeContacts} from "@/lib/contacts";
 
 // Every key starts with the org id so switching organizations never shows another org's cache.
@@ -66,6 +67,7 @@ export function usePipelineRealtime(orgId: string | undefined) {
     useEffect(() => {
         if (!orgId) return;
         const filter = `org_id=eq.${orgId}`;
+        const refreshEquity = () => qc.invalidateQueries({queryKey: equityKeys.table(orgId)});
         const channel = supabase
             .channel(`org:${orgId}`)
             .on("postgres_changes", {event: "*", schema: "public", table: "investors", filter}, () =>
@@ -82,6 +84,9 @@ export function usePipelineRealtime(orgId: string | undefined) {
                 qc.invalidateQueries({queryKey: [orgId, "updates"]}))
             .on("postgres_changes", {event: "*", schema: "public", table: "update_deliveries", filter}, () =>
                 qc.invalidateQueries({queryKey: [orgId, "deliveries"]}))
+            .on("postgres_changes", {event: "*", schema: "public", table: "stakeholders", filter}, refreshEquity)
+            .on("postgres_changes", {event: "*", schema: "public", table: "share_classes", filter}, refreshEquity)
+            .on("postgres_changes", {event: "*", schema: "public", table: "share_entries", filter}, refreshEquity)
             .on("postgres_changes", {event: "*", schema: "public", table: "organization_members", filter}, () => {
                 qc.invalidateQueries({queryKey: ["members", orgId]});
                 qc.invalidateQueries({queryKey: ["memberships"]});
