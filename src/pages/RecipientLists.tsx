@@ -4,6 +4,7 @@ import {Check, ClipboardPaste, Columns3, Loader2, Pencil, Plus, RefreshCw, Searc
 import {useOrg} from "@/hooks/useOrg";
 import {useListMembers, useListMutations, useRecipientLists} from "@/hooks/useUpdates";
 import {AppShell} from "@/components/AppShell";
+import {UpdatesTabs} from "@/components/updates/UpdatesTabs";
 import {PipelinePicker} from "@/components/updates/PipelinePicker";
 import {Segmented} from "@/components/updates/EmailFrame";
 import {Button} from "@/components/ui/button";
@@ -33,17 +34,18 @@ export default function RecipientLists() {
     const listsQ = useRecipientLists(org.id);
     const {data: members} = useListMembers(org.id);
     const lists = listsQ.data ?? [];
-    const base = `/o/${org.id}/lists`;
+    const base = `/o/${org.id}/updates/lists`;
     const isNew = listId === "new";
     const selected = listId && !isNew ? lists.find((l) => l.id === listId) : undefined;
     const open = isNew || Boolean(selected);
 
     return (
         <AppShell
-            title="Recipient lists"
+            title="Investor updates"
             description={<span>Who gets your investor updates. Each person gets their own email.</span>}
             actions={canEdit && <Button onClick={() => navigate(`${base}/new`)}><Plus/>New list</Button>}
         >
+            <UpdatesTabs/>
             {listsQ.isError ? (
                 <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
                     <h2 className="text-lg font-semibold">Lists didn't load</h2>

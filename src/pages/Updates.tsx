@@ -3,6 +3,7 @@ import {Loader2, Mail, Plus, RefreshCw, Users} from "lucide-react";
 import {useOrg} from "@/hooks/useOrg";
 import {lastUpdateList, nextUpdateDraft, useDeliveryCounts, useRecipientLists, useUpdateMutations, useUpdates} from "@/hooks/useUpdates";
 import {AppShell} from "@/components/AppShell";
+import {UpdatesTabs} from "@/components/updates/UpdatesTabs";
 import {GmailAccount, UpdateStatusPill} from "@/components/updates/bits";
 import {when} from "@/lib/when";
 import {Button} from "@/components/ui/button";
@@ -47,6 +48,7 @@ export default function Updates() {
                 </>
             )}
         >
+            <UpdatesTabs/>
             {updatesQ.isError ? (
                 <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
                     <h2 className="text-lg font-semibold">Updates didn't load</h2>
@@ -66,7 +68,7 @@ export default function Updates() {
                     </p>
                     {canEdit && (
                         <div className="flex flex-wrap gap-2">
-                            {lists.length === 0 && <Button variant="outline" onClick={() => navigate(`/o/${org.id}/lists`)}><Users/>Create a recipient list</Button>}
+                            {lists.length === 0 && <Button variant="outline" onClick={() => navigate(`/o/${org.id}/updates/lists`)}><Users/>Create a recipient list</Button>}
                             <Button onClick={newUpdate} disabled={create.isPending}><Plus/>Write the first update</Button>
                         </div>
                     )}

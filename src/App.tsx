@@ -1,5 +1,5 @@
 import {lazy, Suspense} from "react";
-import {BrowserRouter, Navigate, Route, Routes} from "react-router-dom";
+import {BrowserRouter, Navigate, Route, Routes, useParams} from "react-router-dom";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ThemeProvider} from "next-themes";
 import {Toaster} from "@/components/ui/sonner";
@@ -35,6 +35,11 @@ const queryClient = new QueryClient({
     defaultOptions: {queries: {staleTime: 30_000, refetchOnWindowFocus: true, retry: 1}},
 });
 
+function LegacyListsRedirect() {
+    const {orgId, listId} = useParams();
+    return <Navigate to={`/o/${orgId}/updates/lists${listId ? `/${listId}` : ""}`} replace/>;
+}
+
 function App() {
     if (!isSupabaseConfigured) return <SetupRequired/>;
 
@@ -69,8 +74,11 @@ function App() {
                                         {/* Investor updates: drafts, sent history, and recipient lists. Owners only. */}
                                         <Route path="updates" element={<OwnerOnly><Updates/></OwnerOnly>}/>
                                         <Route path="updates/:updateId" element={<OwnerOnly><UpdatePage/></OwnerOnly>}/>
-                                        <Route path="lists" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
-                                        <Route path="lists/:listId" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
+                                        <Route path="updates/lists" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
+                                        <Route path="updates/lists/:listId" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
+                                        {/* Where recipient lists used to be */}
+                                        <Route path="lists" element={<LegacyListsRedirect/>}/>
+                                        <Route path="lists/:listId" element={<LegacyListsRedirect/>}/>
                                         {/* Cap table, its share ledger, SAFEs and options. Owners only. */}
                                         <Route path="equity" element={<OwnerOnly><CapTable/></OwnerOnly>}/>
                                         <Route path="equity/safes" element={<OwnerOnly><Safes/></OwnerOnly>}/>
