@@ -24,6 +24,7 @@ import {useOrg} from "@/hooks/useOrg";
 import {useMoney} from "@/hooks/useMoney";
 import {useEquity, useEquityMutations} from "@/hooks/useEquity";
 import {capTable, capTableCSV, ENTRY_KINDS, formatPercent, formatShares, HOLDER_KINDS} from "@/lib/equity";
+import {grantPosition} from "@/lib/vesting";
 import {fullyDiluted} from "@/lib/safes";
 import {downloadCSV} from "@/lib/importExport";
 import {todayISO} from "@/lib/pipeline";
@@ -47,21 +48,28 @@ export default function CapTable() {
     const table = useMemo(() => data && capTable(data.entries, data.holders, data.classes, asOf), [data, asOf]);
     const diluted = useMemo(() => {
         if (!data || !table) return null;
-        const fd = fullyDiluted(table, data.pools, data.safes, asOf);
+        const fd = fullyDiluted(table, data.pools, data.safes, asOf, data.entries);
         if (!fd) return null;
         const issued = new Map(table.rows.map((r) => [r.holder.id, r.shares]));
         const safes = new Map<string, number>();
         for (const s of data.safes) if (fd.safeShares[s.id]) safes.set(s.stakeholder_id, (safes.get(s.stakeholder_id) ?? 0) + fd.safeShares[s.id]);
+        const options = new Map<string, number>();
+        const poolLeft = new Map(data.pools.map((p) => [p.id, p.reserved]));
+        for (const g of data.grants) {
+            const p = grantPosition(g, data.adjustments, data.entries, asOf);
+            if (p.outstanding) options.set(g.stakeholder_id, (options.get(g.stakeholder_id) ?? 0) + p.outstanding);
+            poolLeft.set(g.pool_id, (poolLeft.get(g.pool_id) ?? 0) - p.outstanding - p.exercised);
+        }
         const rows = data.holders
-            .map((holder) => ({holder, issued: issued.get(holder.id) ?? 0, safe: safes.get(holder.id) ?? 0}))
-            .map((r) => ({...r, total: r.issued + r.safe}))
+            .map((holder) => ({holder, issued: issued.get(holder.id) ?? 0, safe: safes.get(holder.id) ?? 0, options: options.get(holder.id) ?? 0}))
+            .map((r) => ({...r, total: r.issued + r.safe + r.options}))
             .filter((r) => r.total > 0)
             .sort((a, b) => b.total - a.total || a.holder.name.localeCompare(b.holder.name));
-        return {...fd, rows, pools: data.pools.filter((p) => p.approved_on <= asOf), safeTotal: rows.reduce((a, r) => a + r.safe, 0)};
+        return {...fd, rows, pools: data.pools.filter((p) => p.approved_on <= asOf).map((p) => ({pool: p, left: poolLeft.get(p.id) ?? 0})), safeTotal: rows.reduce((a, r) => a + r.safe, 0)};
     }, [data, table, asOf]);
     const names = useMemo(() => new Map(data?.holders.map((h) => [h.id, h.name])), [data]);
     const classNames = useMemo(() => new Map(data?.classes.map((c) => [c.id, c.name])), [data]);
-    const usedHolders = useMemo(() => new Set([...(data?.entries.flatMap((e) => [e.from_id, e.to_id]) ?? []), ...(data?.safes.map((s) => s.stakeholder_id) ?? [])]), [data]);
+    const usedHolders = useMemo(() => new Set([...(data?.entries.flatMap((e) => [e.from_id, e.to_id]) ?? []), ...(data?.safes.map((s) => s.stakeholder_id) ?? []), ...(data?.grants.map((g) => g.stakeholder_id) ?? [])]), [data]);
     const close = () => setPanel(null);
     const canRecord = Boolean(data?.classes.length && data.holders.length);
 
@@ -71,8 +79,8 @@ export default function CapTable() {
             if (!diluted) return;
             const pct = (n: number) => formatPercent(n / diluted.total);
             downloadCSV(`${org.name} fully diluted ${asOf}`, ["Holder", "Type", "Issued", "From SAFEs (estimate)", "Options", "Total", "% fully diluted"], [
-                ...diluted.rows.map((r) => [r.holder.name, HOLDER_KINDS[r.holder.kind], r.issued, r.safe, 0, r.total, pct(r.total)]),
-                ...diluted.pools.map((p) => [p.name, "Option pool", 0, 0, p.reserved, p.reserved, pct(p.reserved)]),
+                ...diluted.rows.map((r) => [r.holder.name, HOLDER_KINDS[r.holder.kind], r.issued, r.safe, r.options, r.total, pct(r.total)]),
+                ...diluted.pools.map(({pool, left}) => [pool.name, "Not granted yet", 0, 0, left, left, pct(left)]),
                 ["Total", "", table.total, diluted.safeTotal, diluted.pool, diluted.total, "100.00%"],
             ]);
             return;
@@ -184,7 +192,7 @@ export default function CapTable() {
                                     <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
                                         <div className="min-w-0">
                                             <p className={cn("text-sm", e.voided_at && "text-muted-foreground line-through")}>
-                                                <span className="font-medium">{ENTRY_KINDS[e.kind]} {formatShares(e.shares)} {classNames.get(e.class_id)}</span>
+                                                <span className="font-medium">{e.grant_id ? "Exercise" : ENTRY_KINDS[e.kind]} {formatShares(e.shares)} {classNames.get(e.class_id)}</span>
                                                 {" · "}{[e.from_id, e.to_id].filter(Boolean).map((id) => names.get(id!)).join(" → ")}
                                                 {e.price_per_share != null && ` · ${money.symbol}${e.price_per_share} per share`}
                                             </p>
@@ -229,8 +237,8 @@ export default function CapTable() {
 }
 
 interface DilutedView {
-    rows: {holder: Stakeholder; issued: number; safe: number; total: number}[];
-    pools: OptionPool[];
+    rows: {holder: Stakeholder; issued: number; safe: number; options: number; total: number}[];
+    pools: {pool: OptionPool; left: number}[];
     pool: number;
     safeTotal: number;
     total: number;
@@ -265,8 +273,8 @@ function Diluted({d, issued, onHolder, onPool}: {d: DilutedView; issued: number;
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {d.rows.map((r) => row(r.holder.id, r.holder.name, HOLDER_KINDS[r.holder.kind], () => onHolder(r.holder), [r.issued, r.safe, 0], r.total))}
-                        {d.pools.map((p) => row(p.id, p.name, "Reserved for options", () => onPool(p), [0, 0, p.reserved], p.reserved))}
+                        {d.rows.map((r) => row(r.holder.id, r.holder.name, HOLDER_KINDS[r.holder.kind], () => onHolder(r.holder), [r.issued, r.safe, r.options], r.total))}
+                        {d.pools.map(({pool, left}) => row(pool.id, pool.name, "Not granted yet", () => onPool(pool), [0, 0, left], left))}
                         <TableRow className="font-semibold">
                             <TableCell>Total</TableCell>
                             {[issued, d.safeTotal, d.pool].map((v, i) => <TableCell key={i} className="tabular text-right">{n(v)}</TableCell>)}

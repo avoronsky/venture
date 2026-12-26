@@ -10,5 +10,5 @@ run() { psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f "$1" >/dev/null; }
 run bootstrap.sql
 for f in ../migrations/*.sql; do run "$f"; done
 run helpers.sql
-for f in cap_table.sql safes.sql; do echo "== $f"; run "$f"; done
+for f in cap_table.sql safes.sql options.sql; do echo "== $f"; run "$f"; done
 echo "Database tests passed"

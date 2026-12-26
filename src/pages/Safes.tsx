@@ -30,7 +30,7 @@ export default function Safes() {
         if (investorId) setParams({}, {replace: true});
     };
 
-    const fd = useMemo(() => data && fullyDiluted(capTable(data.entries, data.holders, data.classes, today), data.pools, data.safes, today), [data, today]);
+    const fd = useMemo(() => data && fullyDiluted(capTable(data.entries, data.holders, data.classes, today), data.pools, data.safes, today, data.entries), [data, today]);
     const names = useMemo(() => new Map(data?.holders.map((h) => [h.id, h.name])), [data]);
     const totals = data ? safeTotals(data.safes, today) : [];
     const open = Boolean(panel || investorId);

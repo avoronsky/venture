@@ -1,6 +1,6 @@
 -- Sign in as someone, and check that something holds or is refused.
 create schema test;
-grant usage on schema test to authenticated;
+grant usage on schema test to authenticated, anon;
 create function test.login(who text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',

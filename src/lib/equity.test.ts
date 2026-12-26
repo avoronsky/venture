@@ -11,7 +11,7 @@ const holders = [holder("a", "Ada"), holder("b", "Ben"), holder("z", "Nobody")];
 let id = 0;
 const entry = (e: Partial<ShareEntry>): ShareEntry => ({
     id: ++id, org_id: "o", class_id: "c", kind: "issue", from_id: null, to_id: null, shares: 0, price_per_share: null,
-    occurred_on: "2026-01-01", note: "", author_email: null, created_at: "", voided_at: null, voided_by: null, ...e,
+    occurred_on: "2026-01-01", note: "", grant_id: null, author_email: null, created_at: "", voided_at: null, voided_by: null, ...e,
 });
 const ledger = [
     entry({to_id: "a", shares: 6000}),

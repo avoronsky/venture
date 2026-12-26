@@ -168,9 +168,8 @@ Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gma
 - **No silent edits.** An entry can't be changed or deleted. **Void** a mistake: it stops counting and stays in the ledger, crossed out. The database refuses anything that would leave a holder with fewer than zero shares on any date.
 - **Export** downloads the table as CSV.
 
-- **Issued or fully diluted.** *Fully diluted* adds the option pool and what the outstanding SAFEs would convert into.
+- **Issued or fully diluted.** *Fully diluted* adds granted options, the rest of the option pool, and what the outstanding SAFEs would convert into.
 
-Options granted to people, and vesting, aren't included yet: the pool counts as a whole.
 
 #### SAFEs
 
@@ -181,6 +180,18 @@ The **SAFEs** tab holds every agreement with its amount, currency, valuation cap
 - **Post-money or pre-money cap.** Post-money is the default: the investor gets amount ÷ cap of everything, including the option pool and all SAFE shares, before new money comes in. With a pre-money cap, the price is the cap ÷ the shares and pool before any SAFE converts.
 - **Estimates only.** The conversion uses caps. It ignores discounts, which depend on the next round's price, and leaves out uncapped SAFEs. Shares are rounded down.
 - **Converting.** Mark the SAFE converted, and record the new shares in the ledger.
+
+#### Options and vesting
+
+The **Options** tab holds the option pools and each person's grants.
+
+- **Pool.** Shows what is reserved, granted, exercised, held by drafts and still available. The database refuses grants beyond the pool. A pool can have a **tax holding period**, for countries that tax options exercised too soon after the grant.
+- **Grants.** Default terms are four years for employees and three for advisors, monthly, with a one-year cliff. Each grant can differ. It's a draft until it has a signing date: a draft holds its options in the pool, but can't be exercised and isn't shown to the person.
+- **Vesting.** After *m* months, options × *m* ÷ total months have vested, rounded down, and all of them at the end. Dates fall on the start date's day of the month, or on the month's last day if it's shorter.
+- **Pause or accelerate.** A pause moves later vesting dates back by its length. Accelerated options vest at once.
+- **Leaving.** **End vesting** records what the person keeps and until when they can exercise it. The rest returns to the pool.
+- **Exercising.** **Record exercise** issues the shares in the ledger at the exercise price. Void that ledger entry to undo it.
+- **My equity.** People with a signed grant can sign in with the Google address on their holder record and see their own grants. They don't need to be a member of the organization, and see nothing else in it. Don't add them as viewers: viewers can see the pipeline.
 
 ### Writing the update with Claude
 
@@ -370,7 +381,7 @@ src/
   components/comments/           CommentTimeline, shared by pipelines and the database
   components/contacts/           ContactsEditor and InvestorLinks, shared by pipelines and the database
   components/updates/            Composer, SentUpdate, EmailFrame (preview and visual editor), PipelinePicker
-  components/equity/             forms for holders, share classes, ledger entries, pools and SAFEs
+  components/equity/             forms for holders, share classes, ledger entries, pools, SAFEs and option grants
   components/ui/                 shadcn/ui primitives
   hooks/                         useAuth, useOrganizations, useOrg, useRounds, useCurrentRound,
                                  usePipeline (queries, mutations, realtime), useMyInvestors,
@@ -380,7 +391,7 @@ src/
                                  updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
                                  Updates, UpdatePage, RecipientLists, Privacy, Terms
-supabase/tests/                  database tests: access rules, the share ledger and SAFEs
+supabase/tests/                  database tests: access rules, the share ledger, SAFEs and option grants
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
 docs/screenshots/                images used in this README
 .github/workflows/               CI, GitHub Pages deploy, database migrations
@@ -399,6 +410,8 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
 | `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
+| `/o/:orgId/equity/options` | Option pools and grants. Owners only |
+| `/my-equity` | The signed-in user's own signed option grants, in any organization |
 | `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
 | `/investors`, `/investors/:id` | Your private investor database |

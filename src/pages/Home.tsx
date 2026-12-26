@@ -1,5 +1,6 @@
 import {Navigate} from "react-router-dom";
 import {AlertCircle} from "lucide-react";
+import {useMyEquity} from "@/hooks/useEquity";
 import {useAuth} from "@/hooks/useAuth";
 import {lastOrg, useMyOrganizations} from "@/hooks/useOrganizations";
 import {Button} from "@/components/ui/button";
@@ -7,10 +8,11 @@ import {AuthShell} from "@/components/AuthShell";
 import {FullPageSpinner} from "@/components/FullPageSpinner";
 import {CreateOrganizationForm} from "@/components/CreateOrganizationForm";
 
-/** Sends the user to their last organization; a new user creates their first one here. */
+/** Sends the user to their last organization, or to their own option grants; a new user creates their first organization here. */
 export default function Home() {
     const {email, signOut} = useAuth();
     const {data: memberships, isPending, isFetching, isError, refetch} = useMyOrganizations();
+    const myEquity = useMyEquity();
 
     // isPending covers "not started yet" as well as "loading"; never decide from missing data.
     // isFetching covers a cached empty list that is being re-checked.
@@ -30,6 +32,10 @@ export default function Home() {
         const target = memberships.find((m) => m.org.id === remembered) ?? memberships[0];
         return <Navigate to={`/o/${target.org.id}`} replace/>;
     }
+
+    // Someone who only has option grants. If that lookup fails, onboarding still works.
+    if (myEquity.isPending) return <FullPageSpinner/>;
+    if (myEquity.data?.length) return <Navigate to="/my-equity" replace/>;
 
     return (
         <AuthShell>
