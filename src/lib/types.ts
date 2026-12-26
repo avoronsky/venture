@@ -267,11 +267,13 @@ export interface OptionPool {
     approved_on: string;
     /** Months from signing during which exercising may cost extra tax. 0 = no such rule. */
     holding_months: number;
+    /** Working days after signing to file an agreement with the tax office. 0 = no such rule. */
+    filing_days: number;
     created_at: string;
     updated_at: string;
 }
 
-export type OptionPoolInput = Pick<OptionPool, "name" | "reserved" | "approved_on" | "holding_months">;
+export type OptionPoolInput = Pick<OptionPool, "name" | "reserved" | "approved_on" | "holding_months" | "filing_days">;
 
 /** What a grant's vesting is worked out from. Its holder can see all of this. */
 export interface GrantTerms {
@@ -300,6 +302,10 @@ export interface OptionGrant extends GrantTerms {
     pool_id: string;
     stakeholder_id: string;
     class_id: string;
+    /** How the agreement was signed. Null = not recorded. */
+    signature: "qualified" | "notarized" | "other" | null;
+    /** When it was filed with the tax office. */
+    filed_on: string | null;
     note: string;
     created_at: string;
     updated_at: string;

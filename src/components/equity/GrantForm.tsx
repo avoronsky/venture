@@ -13,6 +13,8 @@ import {todayISO} from "@/lib/pipeline";
 import {defaultTerms, INTERVALS, poolUse} from "@/lib/vesting";
 import type {OptionGrant} from "@/lib/types";
 
+const SIGNATURES = {qualified: "Qualified digital signature", notarized: "Notarized", other: "On paper or another way"};
+
 const whole = (text: string, min: number, max: number) => {
     const n = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
     return n >= min && n <= max ? n : null;
@@ -28,6 +30,7 @@ export function GrantForm({grant, data, onDone}: {grant?: OptionGrant; data: Equ
     const [optionsText, setOptions] = useState(grant ? formatShares(grant.options) : "");
     const [priceText, setPrice] = useState(grant ? String(grant.exercise_price) : "");
     const [signedOn, setSignedOn] = useState(grant?.signed_on ?? "");
+    const [signature, setSignature] = useState<OptionGrant["signature"]>(grant?.signature ?? null);
     const [start, setStart] = useState(grant?.vesting_start ?? todayISO());
     const [monthsText, setMonths] = useState(String(grant?.vesting_months ?? 48));
     const [cliffText, setCliff] = useState(String(grant?.cliff_months ?? 12));
@@ -64,7 +67,8 @@ export function GrantForm({grant, data, onDone}: {grant?: OptionGrant; data: Equ
         await saveGrant.mutateAsync({
             id: grant?.id,
             values: {
-                stakeholder_id: holderId, pool_id: poolId, class_id: classId, options, exercise_price: price, signed_on: signedOn || null, vesting_start: start,
+                stakeholder_id: holderId, pool_id: poolId, class_id: classId, options, exercise_price: price, signed_on: signedOn || null, signature,
+                filed_on: grant?.filed_on && signedOn && grant.filed_on >= signedOn ? grant.filed_on : null, vesting_start: start,
                 vesting_months: vesting, cliff_months: cliff, interval_months: Number(interval), exercise_window_days: windowDays, expires_on: expires || null, note: note.trim(),
             },
         });
@@ -110,6 +114,17 @@ export function GrantForm({grant, data, onDone}: {grant?: OptionGrant; data: Equ
                 <Field id="g-signed" label="Signed on" hint="Leave empty for a draft. A draft holds its options in the pool, and the person can't see it.">
                     <Input id="g-signed" type="date" value={signedOn} onChange={(e) => setSignedOn(e.target.value)}/>
                 </Field>
+                {signedOn && (
+                    <Field id="g-signature" label="How it was signed" hint={pool?.filing_days ? "Decides whether the agreement has to be filed with the tax office." : undefined}>
+                        <Select value={signature ?? "unset"} onValueChange={(v) => setSignature(v === "unset" ? null : v as OptionGrant["signature"])}>
+                            <SelectTrigger id="g-signature"><SelectValue/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="unset">Not recorded</SelectItem>
+                                {Object.entries(SIGNATURES).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </Field>
+                )}
                 <Field id="g-start" label="Vesting starts" hint="Often the person's first day. It can be before signing.">
                     <Input id="g-start" type="date" required value={start} onChange={(e) => setStart(e.target.value)}/>
                 </Field>
