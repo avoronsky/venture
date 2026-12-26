@@ -19,7 +19,7 @@ export default function Privacy() {
                 <li><strong>What you and your teammates enter.</strong> Organizations and their members, fundraising rounds, investors and
                     their contact people (names, roles, email addresses, LinkedIn pages, websites), stages, amounts, comments and notes,
                     your private investor database, recipient lists, investor updates with a record of who each one was sent to,
-                    and the cap table: names, email addresses and shareholdings of founders, investors, employees and advisors.</li>
+                    and the cap table: names, email addresses shareholdings and SAFE terms of founders, investors, employees and advisors.</li>
                 <li><strong>Technical information.</strong> Our hosting providers keep standard logs, such as IP addresses, browser type and
                     the time of requests, to run and protect the service.</li>
                 <li><strong>Browser storage.</strong> {app} keeps your sign-in session and a few preferences (theme, last opened organization,

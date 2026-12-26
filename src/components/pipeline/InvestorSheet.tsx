@@ -2,7 +2,8 @@ import {type ReactNode, useEffect, useState} from "react";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
-import {Loader2, Trash2} from "lucide-react";
+import {Link} from "react-router-dom";
+import {FileSignature, Loader2, Trash2} from "lucide-react";
 import {Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle} from "@/components/ui/sheet";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -105,7 +106,7 @@ interface InvestorSheetProps {
 
 export function InvestorSheet({open, investor, canEdit, onClose}: InvestorSheetProps) {
     const isNew = !investor;
-    const {org} = useOrg();
+    const {org, isOwner} = useOrg();
     const money = useMoney();
     const round = useCurrentRound();
     const save = useSaveInvestor(org.id, round.id);
@@ -156,6 +157,11 @@ export function InvestorSheet({open, investor, canEdit, onClose}: InvestorSheetP
                     <SheetTitle className="text-xl [overflow-wrap:anywhere]">{isNew ? "Add investor" : investor.name}</SheetTitle>
                     <SheetDescription>{isNew ? "Add a fund, angel or strategic to the pipeline." : `${investor.type || "Investor"}, ${STAGES.find((s) => s.id === investor.stage)?.name.toLowerCase()}`}</SheetDescription>
                     {!isNew && <InvestorLinks website={investor.website} contacts={investor.contacts} className="pt-1.5"/>}
+                    {investor && isOwner && (investor.stage === "committed" || investor.stage === "closed") && (
+                        <div className="pt-1.5">
+                            <Button asChild variant="outline" size="sm"><Link to={`/o/${org.id}/equity/safes?investor=${investor.id}`}><FileSignature/>Add SAFE</Link></Button>
+                        </div>
+                    )}
                     {!isNew && (
                         <div className="-mb-4 mt-3 flex gap-5" role="tablist" aria-label="Investor">
                             {([["comments", "Comments"], ["details", "Details"]] as const).map(([value, label]) => (

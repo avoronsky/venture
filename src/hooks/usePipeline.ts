@@ -87,6 +87,8 @@ export function usePipelineRealtime(orgId: string | undefined) {
             .on("postgres_changes", {event: "*", schema: "public", table: "stakeholders", filter}, refreshEquity)
             .on("postgres_changes", {event: "*", schema: "public", table: "share_classes", filter}, refreshEquity)
             .on("postgres_changes", {event: "*", schema: "public", table: "share_entries", filter}, refreshEquity)
+            .on("postgres_changes", {event: "*", schema: "public", table: "safes", filter}, refreshEquity)
+            .on("postgres_changes", {event: "*", schema: "public", table: "option_pools", filter}, refreshEquity)
             .on("postgres_changes", {event: "*", schema: "public", table: "organization_members", filter}, () => {
                 qc.invalidateQueries({queryKey: ["members", orgId]});
                 qc.invalidateQueries({queryKey: ["memberships"]});

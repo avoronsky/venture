@@ -1,7 +1,9 @@
 import {useMemo, useState} from "react";
 import {Download, Layers, PieChart, Plus, RefreshCw, UserPlus} from "lucide-react";
 import {AppShell} from "@/components/AppShell";
-import {ClassForm, EntryForm, HolderForm} from "@/components/equity/forms";
+import {EquityTabs} from "@/components/equity/EquityTabs";
+import {ClassForm, EntryForm, HolderForm, PoolForm} from "@/components/equity/forms";
+import {Segmented} from "@/components/updates/EmailFrame";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -22,12 +24,13 @@ import {useOrg} from "@/hooks/useOrg";
 import {useMoney} from "@/hooks/useMoney";
 import {useEquity, useEquityMutations} from "@/hooks/useEquity";
 import {capTable, capTableCSV, ENTRY_KINDS, formatPercent, formatShares, HOLDER_KINDS} from "@/lib/equity";
+import {fullyDiluted} from "@/lib/safes";
 import {downloadCSV} from "@/lib/importExport";
 import {todayISO} from "@/lib/pipeline";
 import {cn} from "@/lib/utils";
-import type {ShareEntry, Stakeholder} from "@/lib/types";
+import type {OptionPool, ShareEntry, Stakeholder} from "@/lib/types";
 
-type Panel = {kind: "entry"} | {kind: "class"} | {kind: "holder"; holder?: Stakeholder};
+type Panel = {kind: "entry"} | {kind: "class"} | {kind: "holder"; holder?: Stakeholder} | {kind: "pool"; pool?: OptionPool};
 
 /** Who holds shares, as of any day, and the ledger it's worked out from. Owners only. */
 export default function CapTable() {
@@ -38,17 +41,42 @@ export default function CapTable() {
     const [date, setDate] = useState(todayISO());
     const [panel, setPanel] = useState<Panel | null>(null);
     const [voiding, setVoiding] = useState<ShareEntry | null>(null);
+    const [view, setView] = useState<"issued" | "diluted">("issued");
     const asOf = date || todayISO();
 
     const table = useMemo(() => data && capTable(data.entries, data.holders, data.classes, asOf), [data, asOf]);
+    const diluted = useMemo(() => {
+        if (!data || !table) return null;
+        const fd = fullyDiluted(table, data.pools, data.safes, asOf);
+        if (!fd) return null;
+        const issued = new Map(table.rows.map((r) => [r.holder.id, r.shares]));
+        const safes = new Map<string, number>();
+        for (const s of data.safes) if (fd.safeShares[s.id]) safes.set(s.stakeholder_id, (safes.get(s.stakeholder_id) ?? 0) + fd.safeShares[s.id]);
+        const rows = data.holders
+            .map((holder) => ({holder, issued: issued.get(holder.id) ?? 0, safe: safes.get(holder.id) ?? 0}))
+            .map((r) => ({...r, total: r.issued + r.safe}))
+            .filter((r) => r.total > 0)
+            .sort((a, b) => b.total - a.total || a.holder.name.localeCompare(b.holder.name));
+        return {...fd, rows, pools: data.pools.filter((p) => p.approved_on <= asOf), safeTotal: rows.reduce((a, r) => a + r.safe, 0)};
+    }, [data, table, asOf]);
     const names = useMemo(() => new Map(data?.holders.map((h) => [h.id, h.name])), [data]);
     const classNames = useMemo(() => new Map(data?.classes.map((c) => [c.id, c.name])), [data]);
-    const usedHolders = useMemo(() => new Set(data?.entries.flatMap((e) => [e.from_id, e.to_id])), [data]);
+    const usedHolders = useMemo(() => new Set([...(data?.entries.flatMap((e) => [e.from_id, e.to_id]) ?? []), ...(data?.safes.map((s) => s.stakeholder_id) ?? [])]), [data]);
     const close = () => setPanel(null);
     const canRecord = Boolean(data?.classes.length && data.holders.length);
 
     const exportCSV = () => {
         if (!data || !table) return;
+        if (view === "diluted") {
+            if (!diluted) return;
+            const pct = (n: number) => formatPercent(n / diluted.total);
+            downloadCSV(`${org.name} fully diluted ${asOf}`, ["Holder", "Type", "Issued", "From SAFEs (estimate)", "Options", "Total", "% fully diluted"], [
+                ...diluted.rows.map((r) => [r.holder.name, HOLDER_KINDS[r.holder.kind], r.issued, r.safe, 0, r.total, pct(r.total)]),
+                ...diluted.pools.map((p) => [p.name, "Option pool", 0, 0, p.reserved, p.reserved, pct(p.reserved)]),
+                ["Total", "", table.total, diluted.safeTotal, diluted.pool, diluted.total, "100.00%"],
+            ]);
+            return;
+        }
         const {header, rows} = capTableCSV(table, data.classes);
         downloadCSV(`${org.name} cap table ${asOf}`, header, rows);
     };
@@ -56,15 +84,17 @@ export default function CapTable() {
     return (
         <AppShell
             title="Cap table"
-            description={<span>Issued shares, worked out from the ledger below. Only owners can see this.</span>}
+            description={<span>Who owns the company, worked out from the ledger below. Only owners can see this.</span>}
             actions={data && (
                 <>
                     <Button variant="outline" onClick={() => setPanel({kind: "class"})}><Layers/>Add class</Button>
+                    <Button variant="outline" onClick={() => setPanel({kind: "pool"})}><Plus/>Add option pool</Button>
                     <Button variant="outline" onClick={() => setPanel({kind: "holder"})}><UserPlus/>Add holder</Button>
                     {canRecord && <Button onClick={() => setPanel({kind: "entry"})}><Plus/>Record shares</Button>}
                 </>
             )}
         >
+            <EquityTabs/>
             {isError ? (
                 <div className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
                     <h2 className="text-lg font-semibold">The cap table didn't load</h2>
@@ -92,9 +122,16 @@ export default function CapTable() {
                                     <Label htmlFor="as-of" className="text-xs text-muted-foreground">As of</Label>
                                     <Input id="as-of" type="date" className="w-44" value={date} onChange={(e) => setDate(e.target.value)}/>
                                 </div>
-                                <Button variant="outline" onClick={exportCSV} disabled={!table.rows.length}><Download/>Export</Button>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <Segmented label="Shares to show" value={view} onChange={setView}
+                                               options={[{value: "issued", label: "Issued"}, {value: "diluted", label: "Fully diluted"}]}/>
+                                    <Button variant="outline" onClick={exportCSV} disabled={view === "issued" ? !table.rows.length : !diluted?.total}><Download/>Export</Button>
+                                </div>
                             </div>
-                            {table.rows.length === 0 ? (
+                            {view === "diluted" ? (
+                                diluted ? <Diluted d={diluted} issued={table.total} onHolder={(holder) => setPanel({kind: "holder", holder})} onPool={(pool) => setPanel({kind: "pool", pool})}/>
+                                    : <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">The SAFEs add up to 100% or more of the company at their caps, so this can't be worked out. Check their amounts and caps.</p>
+                            ) : table.rows.length === 0 ? (
                                 <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">No shares were issued by this date.</p>
                             ) : (
                                 <div className="rounded-lg border bg-card">
@@ -129,14 +166,14 @@ export default function CapTable() {
                                     </Table>
                                 </div>
                             )}
-                            <p className="text-xs text-muted-foreground">
+                            {view === "issued" && <p className="text-xs text-muted-foreground">
                                 Share capital at nominal value: {money.symbol}{table.nominalCapital.toLocaleString("en-US", {minimumFractionDigits: 2})}
                                 {" "}({data.classes.map((c) => `${c.name} ${money.symbol}${c.nominal_value}`).join(", ")} per share).
-                            </p>
+                            </p>}
                         </section>
                     )}
 
-                    <HoldersWithoutShares holders={data.holders.filter((h) => !table.rows.some((r) => r.holder.id === h.id))}
+                    <HoldersWithoutShares holders={data.holders.filter((h) => !(view === "diluted" && diluted ? diluted.rows : table.rows).some((r) => r.holder.id === h.id))}
                                           onOpen={(holder) => setPanel({kind: "holder", holder})}/>
 
                     {data.entries.length > 0 && (
@@ -168,7 +205,8 @@ export default function CapTable() {
                 <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
                     {panel?.kind === "entry" && data && <EntryForm holders={data.holders} classes={data.classes} entries={data.entries} onDone={close}/>}
                     {panel?.kind === "class" && <ClassForm first={!data?.classes.length} onDone={close}/>}
-                    {panel?.kind === "holder" && <HolderForm holder={panel.holder} hasEntries={usedHolders.has(panel.holder?.id ?? "")} onDone={close}/>}
+                    {panel?.kind === "holder" && <HolderForm holder={panel.holder} inUse={usedHolders.has(panel.holder?.id ?? "")} onDone={close}/>}
+                    {panel?.kind === "pool" && <PoolForm pool={panel.pool} onDone={close}/>}
                 </SheetContent>
             </Sheet>
 
@@ -187,6 +225,62 @@ export default function CapTable() {
                 </AlertDialogContent>
             </AlertDialog>
         </AppShell>
+    );
+}
+
+interface DilutedView {
+    rows: {holder: Stakeholder; issued: number; safe: number; total: number}[];
+    pools: OptionPool[];
+    pool: number;
+    safeTotal: number;
+    total: number;
+    uncapped: unknown[];
+}
+
+function Diluted({d, issued, onHolder, onPool}: {d: DilutedView; issued: number; onHolder: (h: Stakeholder) => void; onPool: (p: OptionPool) => void}) {
+    const n = (v: number) => (v ? formatShares(v) : "–");
+    const row = (key: string, name: string, kind: string, open: () => void, values: [number, number, number], total: number) => (
+        <TableRow key={key}>
+            <TableCell>
+                <button type="button" className="text-left font-medium hover:underline" onClick={open}>{name}</button>
+                <span className="block text-xs text-muted-foreground">{kind}</span>
+            </TableCell>
+            {values.map((v, i) => <TableCell key={i} className="tabular text-right">{n(v)}</TableCell>)}
+            <TableCell className="tabular text-right">{formatShares(total)}</TableCell>
+            <TableCell className="tabular text-right">{formatPercent(total / d.total)}</TableCell>
+        </TableRow>
+    );
+    return (
+        <>
+            <div className="rounded-lg border bg-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Holder</TableHead>
+                            <TableHead className="text-right">Issued</TableHead>
+                            <TableHead className="text-right">SAFEs (est.)</TableHead>
+                            <TableHead className="text-right">Options</TableHead>
+                            <TableHead className="text-right">Total</TableHead>
+                            <TableHead className="text-right">%</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {d.rows.map((r) => row(r.holder.id, r.holder.name, HOLDER_KINDS[r.holder.kind], () => onHolder(r.holder), [r.issued, r.safe, 0], r.total))}
+                        {d.pools.map((p) => row(p.id, p.name, "Reserved for options", () => onPool(p), [0, 0, p.reserved], p.reserved))}
+                        <TableRow className="font-semibold">
+                            <TableCell>Total</TableCell>
+                            {[issued, d.safeTotal, d.pool].map((v, i) => <TableCell key={i} className="tabular text-right">{n(v)}</TableCell>)}
+                            <TableCell className="tabular text-right">{formatShares(d.total)}</TableCell>
+                            <TableCell className="tabular text-right">{d.total ? "100.00%" : "–"}</TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </div>
+            <p className="text-xs text-muted-foreground">
+                An estimate: every outstanding SAFE converts at its cap, before any new money. If a SAFE's discount gives a lower price in the next round, it gets more shares.
+                {d.uncapped.length > 0 && ` ${d.uncapped.length} uncapped ${d.uncapped.length === 1 ? "SAFE isn't" : "SAFEs aren't"} included.`}
+            </p>
+        </>
     );
 }
 

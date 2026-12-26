@@ -11,9 +11,9 @@ import {useMoney} from "@/hooks/useMoney";
 import {useEquityMutations, useWonInvestors} from "@/hooks/useEquity";
 import {capTable, ENTRY_KINDS, type EntryKind, formatShares, HOLDER_KINDS, type HolderKind, parseShares} from "@/lib/equity";
 import {todayISO} from "@/lib/pipeline";
-import type {ShareClass, ShareEntry, Stakeholder} from "@/lib/types";
+import type {OptionPool, ShareClass, ShareEntry, Stakeholder} from "@/lib/types";
 
-function Field({id, label, hint, error, children}: {id: string; label: string; hint?: ReactNode; error?: string; children: ReactNode}) {
+export function Field({id, label, hint, error, children}: {id: string; label: string; hint?: ReactNode; error?: string; children: ReactNode}) {
     return (
         <div className="flex flex-col gap-1.5">
             <Label htmlFor={id}>{label}</Label>
@@ -23,7 +23,7 @@ function Field({id, label, hint, error, children}: {id: string; label: string; h
     );
 }
 
-function FormHeader({title, description}: {title: string; description: string}) {
+export function FormHeader({title, description}: {title: string; description: string}) {
     return (
         <SheetHeader className="border-b px-6 py-4 text-left">
             <SheetTitle className="text-xl">{title}</SheetTitle>
@@ -40,7 +40,7 @@ function decimal(text: string): number | null {
 
 const NONE = "none";
 
-export function HolderForm({holder, hasEntries, onDone}: {holder?: Stakeholder; hasEntries: boolean; onDone: () => void}) {
+export function HolderForm({holder, inUse, onDone}: {holder?: Stakeholder; inUse: boolean; onDone: () => void}) {
     const {org} = useOrg();
     const {saveHolder, removeHolder} = useEquityMutations(org.id);
     const {data: investors = []} = useWonInvestors(org.id, true);
@@ -95,7 +95,7 @@ export function HolderForm({holder, hasEntries, onDone}: {holder?: Stakeholder; 
                     <Button type="submit" disabled={!name.trim() || saveHolder.isPending}>
                         {saveHolder.isPending && <Loader2 className="animate-spin"/>}{holder ? "Save" : "Add holder"}
                     </Button>
-                    {holder && !hasEntries && (
+                    {holder && !inUse && (
                         <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={removeHolder.isPending}
                                 onClick={async () => {
                                     await removeHolder.mutateAsync(holder.id);
@@ -217,6 +217,39 @@ export function EntryForm({holders, classes, entries, onDone}: {
                     <Input id="e-note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Founders' agreement, resolution number…"/>
                 </Field>
                 <div><Button type="submit" disabled={!ready || record.isPending}>{record.isPending && <Loader2 className="animate-spin"/>}Record</Button></div>
+            </form>
+        </>
+    );
+}
+
+export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}) {
+    const {org} = useOrg();
+    const {savePool, removePool} = useEquityMutations(org.id);
+    const [name, setName] = useState(pool?.name ?? "Option pool");
+    const [text, setText] = useState(pool ? formatShares(pool.reserved) : "");
+    const [date, setDate] = useState(pool?.approved_on ?? todayISO());
+    const reserved = parseShares(text);
+    return (
+        <>
+            <FormHeader title={pool ? "Edit option pool" : "Add option pool"} description="Shares set aside for employee and advisor options. They count as fully diluted, not as issued."/>
+            <form className="flex flex-col gap-4 px-6 py-5" onSubmit={async (e) => {
+                e.preventDefault();
+                if (!reserved) return;
+                await savePool.mutateAsync({id: pool?.id, values: {name, reserved, approved_on: date}});
+                onDone();
+            }}>
+                <Field id="p-name" label="Name"><Input id="p-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)}/></Field>
+                <Field id="p-reserved" label="Shares reserved" hint="The whole pool, options already promised included." error={text.trim() && !reserved ? "Use a whole number" : undefined}>
+                    <Input id="p-reserved" required inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} placeholder="1,000"/>
+                </Field>
+                <Field id="p-date" label="Approved on"><Input id="p-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)}/></Field>
+                <div className="flex items-center justify-between gap-2">
+                    <Button type="submit" disabled={!name.trim() || !reserved || !date || savePool.isPending}>{savePool.isPending && <Loader2 className="animate-spin"/>}{pool ? "Save" : "Add pool"}</Button>
+                    {pool && <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={removePool.isPending} onClick={async () => {
+                        await removePool.mutateAsync(pool.id);
+                        onDone();
+                    }}><Trash2/>Remove</Button>}
+                </div>
             </form>
         </>
     );
