@@ -231,6 +231,9 @@ export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}
     const [date, setDate] = useState(pool?.approved_on ?? todayISO());
     const [holdingText, setHolding] = useState(pool?.holding_months ? String(pool.holding_months) : "");
     const holding = holdingText.trim() ? Number(holdingText) : 0;
+    const [filingText, setFiling] = useState(pool?.filing_days ? String(pool.filing_days) : "");
+    const filing = filingText.trim() ? Number(filingText) : 0;
+    const filingBad = !Number.isInteger(filing) || filing < 0 || filing > 90;
     const holdingBad = !Number.isInteger(holding) || holding < 0 || holding > 120;
     const reserved = parseShares(text);
     return (
@@ -238,8 +241,8 @@ export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}
             <FormHeader title={pool ? "Edit option pool" : "Add option pool"} description="Shares set aside for employee and advisor options. They count as fully diluted, not as issued."/>
             <form className="flex flex-col gap-4 px-6 py-5" onSubmit={async (e) => {
                 e.preventDefault();
-                if (!reserved || holdingBad) return;
-                await savePool.mutateAsync({id: pool?.id, values: {name, reserved, approved_on: date, holding_months: holding}});
+                if (!reserved || holdingBad || filingBad) return;
+                await savePool.mutateAsync({id: pool?.id, values: {name, reserved, approved_on: date, holding_months: holding, filing_days: filing}});
                 onDone();
             }}>
                 <Field id="p-name" label="Name"><Input id="p-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)}/></Field>
@@ -251,8 +254,12 @@ export function PoolForm({pool, onDone}: {pool?: OptionPool; onDone: () => void}
                        hint="In some countries, exercising sooner than this after the grant is taxed. Estonia's period is 36. Check yours with your lawyer.">
                     <Input id="p-holding" inputMode="numeric" value={holdingText} onChange={(e) => setHolding(e.target.value)} placeholder="None"/>
                 </Field>
+                <Field id="p-filing" label="Working days to file agreements (optional)" error={filingBad ? "Use a whole number from 0 to 90" : undefined}
+                       hint="For countries where the tax office needs agreements that weren't signed with a qualified digital signature or notarized. Estonia's limit is 5.">
+                    <Input id="p-filing" inputMode="numeric" value={filingText} onChange={(e) => setFiling(e.target.value)} placeholder="None"/>
+                </Field>
                 <div className="flex items-center justify-between gap-2">
-                    <Button type="submit" disabled={!name.trim() || !reserved || !date || holdingBad || savePool.isPending}>{savePool.isPending && <Loader2 className="animate-spin"/>}{pool ? "Save" : "Add pool"}</Button>
+                    <Button type="submit" disabled={!name.trim() || !reserved || !date || holdingBad || filingBad || savePool.isPending}>{savePool.isPending && <Loader2 className="animate-spin"/>}{pool ? "Save" : "Add pool"}</Button>
                     {pool && <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={removePool.isPending} onClick={async () => {
                         await removePool.mutateAsync(pool.id);
                         onDone();

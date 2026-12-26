@@ -24,6 +24,7 @@ const RecipientLists = lazy(() => import("@/pages/RecipientLists"));
 const CapTable = lazy(() => import("@/pages/CapTable"));
 const Safes = lazy(() => import("@/pages/Safes"));
 const Options = lazy(() => import("@/pages/Options"));
+const VestingCalendar = lazy(() => import("@/pages/VestingCalendar"));
 const MyEquity = lazy(() => import("@/pages/MyEquity"));
 const InvestorDatabase = lazy(() => import("@/pages/InvestorDatabase"));
 const Privacy = lazy(() => import("@/pages/Privacy"));
@@ -74,6 +75,7 @@ function App() {
                                         <Route path="equity" element={<OwnerOnly><CapTable/></OwnerOnly>}/>
                                         <Route path="equity/safes" element={<OwnerOnly><Safes/></OwnerOnly>}/>
                                         <Route path="equity/options" element={<OwnerOnly><Options/></OwnerOnly>}/>
+                                        <Route path="equity/calendar" element={<OwnerOnly><VestingCalendar/></OwnerOnly>}/>
                                         <Route path="settings" element={<OrgSettings/>}/>
                                     </Route>
                                     <Route path="/o" element={<Navigate to="/orgs" replace/>}/>

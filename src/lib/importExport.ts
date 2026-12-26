@@ -17,9 +17,16 @@ export function downloadCSV(title: string, header: string[], rows: unknown[][]) 
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-function saveCSV(csv: string, name: string) {
-    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
-    const a = Object.assign(document.createElement("a"), {href: url, download: `${name}.csv`});
+/** Downloads an iCalendar file as "<title in kebab case>.ics". */
+export function downloadICS(title: string, ics: string) {
+    saveFile(ics, "text/calendar;charset=utf-8", `${slug(title) || "calendar"}.ics`);
+}
+
+const saveCSV = (csv: string, name: string) => saveFile(csv, "text/csv;charset=utf-8", `${name}.csv`);
+
+function saveFile(text: string, type: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], {type}));
+    const a = Object.assign(document.createElement("a"), {href: url, download: name});
     document.body.append(a);
     a.click();
     a.remove();

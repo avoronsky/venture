@@ -5,7 +5,7 @@ import type {CapTable} from "./equity.ts";
 import type {OptionPool, Safe, ShareEntry} from "./types.ts";
 
 const issued = (total: number): CapTable => ({rows: [], totalByClass: {}, total, nominalCapital: 0});
-const pool = (reserved: number): OptionPool => ({id: "p", org_id: "o", name: "Pool", reserved, approved_on: "2026-01-01", holding_months: 0, created_at: "", updated_at: ""});
+const pool = (reserved: number): OptionPool => ({id: "p", org_id: "o", name: "Pool", reserved, approved_on: "2026-01-01", holding_months: 0, filing_days: 0, created_at: "", updated_at: ""});
 const safe = (id: string, amount: number, cap: number | null, more: Partial<Safe> = {}): Safe => ({
     id, org_id: "o", stakeholder_id: "s", amount, currency: "EUR", cap_type: "post", cap, discount: 0, mfn: false, pro_rata: false,
     signed_on: "2026-02-01", ended_on: null, ended_as: null, note: "", created_at: "", updated_at: "", ...more,
