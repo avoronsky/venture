@@ -9,6 +9,7 @@ import {GrantForm} from "./GrantForm";
 import {useOrg} from "@/hooks/useOrg";
 import {type EquityData, useEquityMutations} from "@/hooks/useEquity";
 import {formatShares, parseShares} from "@/lib/equity";
+import {filingDue} from "@/lib/calendar";
 import {todayISO} from "@/lib/pipeline";
 import {addDays, exerciseDeadline, grantPosition, heldLongEnoughFrom, vestedOn} from "@/lib/vesting";
 import type {OptionGrant} from "@/lib/types";
@@ -30,6 +31,7 @@ export function GrantPanel({grant, data, onDone}: {grant: OptionGrant; data: Equ
     const pool = data.pools.find((p) => p.id === grant.pool_id);
     const mine = data.adjustments.filter((a) => a.grant_id === grant.id);
     const p = grantPosition(grant, data.adjustments, data.entries, today);
+    const due = filingDue(grant, pool?.filing_days ?? 0);
     const back = () => setMode("view");
 
     if (mode === "edit") return <GrantForm grant={grant} data={data} onDone={grant.signed_on ? back : onDone}/>;
@@ -45,6 +47,19 @@ export function GrantPanel({grant, data, onDone}: {grant: OptionGrant; data: Equ
             <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
                 <GrantFacts currency={org.currency} class_name={data.classes.find((c) => c.id === grant.class_id)?.name ?? ""} holding_months={pool?.holding_months ?? 0}
                             grant={grant} adjustments={data.adjustments} exercises={data.entries.filter((e) => e.grant_id === grant.id)} today={today}/>
+                {due && (
+                    <div className="flex flex-col items-start gap-2 rounded-lg border bg-card p-3 text-sm">
+                        <p>
+                            <strong className="font-medium">{due < today ? `The agreement was due at the tax office on ${due}.` : `File the agreement with the tax office by ${due}.`}</strong>
+                            {!grant.signature && " If it was signed with a qualified digital signature or notarized, choose that under Edit instead."}
+                        </p>
+                        <Button variant="outline" size="sm" disabled={saveGrant.isPending} onClick={() => saveGrant.mutate({id: grant.id, values: {filed_on: today}})}>Mark as filed today</Button>
+                    </div>
+                )}
+                {grant.filed_on && (
+                    <p className="flex items-center justify-between text-sm text-muted-foreground">Agreement filed on {grant.filed_on}
+                        <Button variant="ghost" size="sm" disabled={saveGrant.isPending} onClick={() => saveGrant.mutate({id: grant.id, values: {filed_on: null}})}>Undo</Button></p>
+                )}
                 {mine.length > 0 && (
                     <ul className="flex flex-col divide-y rounded-lg border bg-card text-sm">
                         {mine.map((a) => (

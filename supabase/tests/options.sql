@@ -33,6 +33,11 @@ select test.fails(format('update public.option_grants set options = 19 where id 
 select test.fails(format('update public.option_grants set stakeholder_id = %L where id = %L', :'sam', :'g_eve'), 'can''t change', 'an exercised grant keeps its holder');
 select test.fails(format('insert into public.share_entries (org_id, class_id, kind, from_id, shares, occurred_on, grant_id) values (%L,%L,''cancel'',%L,1,''2024-07-01'',%L)', :'org', :'class', :'eve', :'g_eve'), 'grant_issue', 'only an issue can be an exercise');
 
+
+-- Filing the agreement
+select test.fails(format('update public.option_grants set filed_on = ''2021-01-14'' where id = %L', :'g_eve'), 'grants_filed', 'an agreement cannot be filed before it is signed');
+select test.fails(format('update public.option_grants set filed_on = ''2021-01-20'' where id = %L', :'g_sam'), 'grants_filed', 'a draft cannot be filed');
+update public.option_grants set signature = 'other', filed_on = '2021-01-20' where id = :'g_eve';
 -- What the person sees
 select test.login('eve');
 select test.ok(jsonb_array_length(public.my_equity()) = 1, 'a person sees only their own grant');

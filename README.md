@@ -191,6 +191,8 @@ The **Options** tab holds the option pools and each person's grants.
 - **Pause or accelerate.** A pause moves later vesting dates back by its length. Accelerated options vest at once.
 - **Leaving.** **End vesting** records what the person keeps and until when they can exercise it. The rest returns to the pool.
 - **Exercising.** **Record exercise** issues the shares in the ledger at the exercise price. Void that ledger entry to undo it.
+- **Calendar.** The **Calendar** tab shows every cliff, vesting date, exercise deadline and end of a holding period, by month and as a list, for everyone or one person. **Key dates** leaves out regular vesting. **Export** downloads what's coming up as an `.ics` file for Google Calendar, Apple Calendar or Outlook. It's a copy: export again after changing a grant. Drafts have no dates.
+- **Filing agreements.** Some countries want option agreements filed with the tax office unless they have a qualified digital signature or are notarized. Set the number of working days on the pool, and how each agreement was signed on the grant. The calendar then shows the due date until you mark the agreement as filed. Working days are Monday to Friday; public holidays aren't taken into account, so the real date can only be later.
 - **My equity.** People with a signed grant can sign in with the Google address on their holder record and see their own grants. They don't need to be a member of the organization, and see nothing else in it. Don't add them as viewers: viewers can see the pipeline.
 
 ### Writing the update with Claude
@@ -411,6 +413,7 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/lists`, `/o/:orgId/lists/:id` | Recipient lists for investor updates. `new` opens the create form |
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
 | `/o/:orgId/equity/options` | Option pools and grants. Owners only |
+| `/o/:orgId/equity/calendar` | Vesting calendar. Owners only |
 | `/my-equity` | The signed-in user's own signed option grants, in any organization |
 | `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
