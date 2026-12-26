@@ -2,10 +2,10 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {fullyDiluted, safeStatus, safeTotals} from "./safes.ts";
 import type {CapTable} from "./equity.ts";
-import type {OptionPool, Safe} from "./types.ts";
+import type {OptionPool, Safe, ShareEntry} from "./types.ts";
 
 const issued = (total: number): CapTable => ({rows: [], totalByClass: {}, total, nominalCapital: 0});
-const pool = (reserved: number): OptionPool => ({id: "p", org_id: "o", name: "Pool", reserved, approved_on: "2026-01-01", created_at: "", updated_at: ""});
+const pool = (reserved: number): OptionPool => ({id: "p", org_id: "o", name: "Pool", reserved, approved_on: "2026-01-01", holding_months: 0, created_at: "", updated_at: ""});
 const safe = (id: string, amount: number, cap: number | null, more: Partial<Safe> = {}): Safe => ({
     id, org_id: "o", stakeholder_id: "s", amount, currency: "EUR", cap_type: "post", cap, discount: 0, mfn: false, pro_rata: false,
     signed_on: "2026-02-01", ended_on: null, ended_as: null, note: "", created_at: "", updated_at: "", ...more,
@@ -47,6 +47,16 @@ test("drafts, ended SAFEs and later pools don't count; uncapped ones are listed"
     assert.deepEqual(fd.uncapped.map((s) => s.id), ["uncapped"]);
     assert.equal(safeStatus(list[2], "2026-11-30"), "outstanding");
     assert.equal(safeStatus(list[2], day), "cancelled");
+});
+
+test("exercised options move from the pool to issued shares without changing the total", () => {
+    const ex = (more: object) => ({grant_id: "g", shares: 40, occurred_on: "2026-06-01", voided_at: null, ...more}) as ShareEntry;
+    const list = [safe("a", 10, 100)];
+    const before = fullyDiluted(issued(800), [pool(100)], list, day)!;
+    const after = fullyDiluted(issued(840), [pool(100)], list, day, [ex({}), ex({voided_at: "x"}), ex({grant_id: null})])!;
+    assert.equal(after.pool, 60);
+    assert.equal(after.total, before.total);
+    assert.deepEqual(after.safeShares, before.safeShares);
 });
 
 test("stakes of 100% or more can't be worked out", () => {

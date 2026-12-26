@@ -23,6 +23,8 @@ const UpdatePage = lazy(() => import("@/pages/UpdatePage"));
 const RecipientLists = lazy(() => import("@/pages/RecipientLists"));
 const CapTable = lazy(() => import("@/pages/CapTable"));
 const Safes = lazy(() => import("@/pages/Safes"));
+const Options = lazy(() => import("@/pages/Options"));
+const MyEquity = lazy(() => import("@/pages/MyEquity"));
 const InvestorDatabase = lazy(() => import("@/pages/InvestorDatabase"));
 const Privacy = lazy(() => import("@/pages/Privacy"));
 const Terms = lazy(() => import("@/pages/Terms"));
@@ -50,6 +52,8 @@ function App() {
                                     {/* Last-used organization, or onboarding for a user with none */}
                                     <Route path="/" element={<ProtectedRoute><Home/></ProtectedRoute>}/>
                                     <Route path="/orgs" element={<ProtectedRoute><Organizations/></ProtectedRoute>}/>
+                                    {/* The user's own option grants, member of the organization or not */}
+                                    <Route path="/my-equity" element={<ProtectedRoute><MyEquity/></ProtectedRoute>}/>
                                     {/* Each user's private investor database */}
                                     <Route path="/investors" element={<ProtectedRoute><InvestorDatabase/></ProtectedRoute>}/>
                                     <Route path="/investors/:investorId" element={<ProtectedRoute><InvestorDatabase/></ProtectedRoute>}/>
@@ -66,9 +70,10 @@ function App() {
                                         <Route path="updates/:updateId" element={<OwnerOnly><UpdatePage/></OwnerOnly>}/>
                                         <Route path="lists" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
                                         <Route path="lists/:listId" element={<OwnerOnly><RecipientLists/></OwnerOnly>}/>
-                                        {/* Cap table, its share ledger, and SAFEs. Owners only. */}
+                                        {/* Cap table, its share ledger, SAFEs and options. Owners only. */}
                                         <Route path="equity" element={<OwnerOnly><CapTable/></OwnerOnly>}/>
                                         <Route path="equity/safes" element={<OwnerOnly><Safes/></OwnerOnly>}/>
+                                        <Route path="equity/options" element={<OwnerOnly><Options/></OwnerOnly>}/>
                                         <Route path="settings" element={<OrgSettings/>}/>
                                     </Route>
                                     <Route path="/o" element={<Navigate to="/orgs" replace/>}/>
