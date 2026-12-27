@@ -195,6 +195,15 @@ The **Options** tab holds the option pools and each person's grants.
 - **Filing agreements.** Some countries want option agreements filed with the tax office unless they have a qualified digital signature or are notarized. Set the number of working days on the pool, and how each agreement was signed on the grant. The calendar then shows the due date until you mark the agreement as filed. Working days are Monday to Friday; public holidays aren't taken into account, so the real date can only be later.
 - **My equity.** People with a signed grant can sign in with the Google address on their holder record and see their own grants. They don't need to be a member of the organization, and see nothing else in it. Don't add them as viewers: viewers can see the pipeline.
 
+#### Modelling a new round
+
+The **New round** tab shows what a priced round would do to everyone's ownership. Nothing you enter there changes the cap table, and the numbers stay in your browser tab.
+
+- **Inputs.** The valuation (pre- or post-money), the new investment, and the size of the ungranted option pool wanted after the round. You can include draft SAFEs, and SAFE money you still plan to raise.
+- **SAFEs.** All of them convert, each at the lower of its cap price and the round price less its discount. Uncapped SAFEs use the discount, or the round price. For a SAFE in another currency, you enter the exchange rate.
+- **Pool.** The top-up comes out of the pre-money valuation, so it dilutes everyone but the new investors. Post-money caps don't count it.
+- **Not included.** Pro-rata rights, MFN clauses, interest, and liquidation preferences. Check the result against the term sheet with your lawyer.
+
 ### Writing the update with Claude
 
 The repo includes a Claude skill, `.claude/skills/investor-update/`, for writing and polishing monthly investor updates for a pre-seed company. It's a framework adapted from Squadra Ventures' investor-update checklist, without the sales KPIs a pre-seed company doesn't have yet. It works in steps:
@@ -414,6 +423,7 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
 | `/o/:orgId/equity/options` | Option pools and grants. Owners only |
 | `/o/:orgId/equity/calendar` | Vesting calendar. Owners only |
+| `/o/:orgId/equity/round` | Models a new round. Owners only |
 | `/my-equity` | The signed-in user's own signed option grants, in any organization |
 | `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |

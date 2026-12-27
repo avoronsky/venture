@@ -24,8 +24,7 @@ import {useOrg} from "@/hooks/useOrg";
 import {useMoney} from "@/hooks/useMoney";
 import {useEquity, useEquityMutations} from "@/hooks/useEquity";
 import {capTable, capTableCSV, ENTRY_KINDS, formatPercent, formatShares, HOLDER_KINDS} from "@/lib/equity";
-import {grantPosition} from "@/lib/vesting";
-import {fullyDiluted} from "@/lib/safes";
+import {type DilutedView, dilutedView} from "@/lib/holdings";
 import {downloadCSV} from "@/lib/importExport";
 import {todayISO} from "@/lib/pipeline";
 import {cn} from "@/lib/utils";
@@ -46,27 +45,7 @@ export default function CapTable() {
     const asOf = date || todayISO();
 
     const table = useMemo(() => data && capTable(data.entries, data.holders, data.classes, asOf), [data, asOf]);
-    const diluted = useMemo(() => {
-        if (!data || !table) return null;
-        const fd = fullyDiluted(table, data.pools, data.safes, asOf, data.entries);
-        if (!fd) return null;
-        const issued = new Map(table.rows.map((r) => [r.holder.id, r.shares]));
-        const safes = new Map<string, number>();
-        for (const s of data.safes) if (fd.safeShares[s.id]) safes.set(s.stakeholder_id, (safes.get(s.stakeholder_id) ?? 0) + fd.safeShares[s.id]);
-        const options = new Map<string, number>();
-        const poolLeft = new Map(data.pools.map((p) => [p.id, p.reserved]));
-        for (const g of data.grants) {
-            const p = grantPosition(g, data.adjustments, data.entries, asOf);
-            if (p.outstanding) options.set(g.stakeholder_id, (options.get(g.stakeholder_id) ?? 0) + p.outstanding);
-            poolLeft.set(g.pool_id, (poolLeft.get(g.pool_id) ?? 0) - p.outstanding - p.exercised);
-        }
-        const rows = data.holders
-            .map((holder) => ({holder, issued: issued.get(holder.id) ?? 0, safe: safes.get(holder.id) ?? 0, options: options.get(holder.id) ?? 0}))
-            .map((r) => ({...r, total: r.issued + r.safe + r.options}))
-            .filter((r) => r.total > 0)
-            .sort((a, b) => b.total - a.total || a.holder.name.localeCompare(b.holder.name));
-        return {...fd, rows, pools: data.pools.filter((p) => p.approved_on <= asOf).map((p) => ({pool: p, left: poolLeft.get(p.id) ?? 0})), safeTotal: rows.reduce((a, r) => a + r.safe, 0)};
-    }, [data, table, asOf]);
+    const diluted = useMemo(() => (data && table ? dilutedView(data, table, asOf) : null), [data, table, asOf]);
     const names = useMemo(() => new Map(data?.holders.map((h) => [h.id, h.name])), [data]);
     const classNames = useMemo(() => new Map(data?.classes.map((c) => [c.id, c.name])), [data]);
     const usedHolders = useMemo(() => new Set([...(data?.entries.flatMap((e) => [e.from_id, e.to_id]) ?? []), ...(data?.safes.map((s) => s.stakeholder_id) ?? []), ...(data?.grants.map((g) => g.stakeholder_id) ?? [])]), [data]);
@@ -234,15 +213,6 @@ export default function CapTable() {
             </AlertDialog>
         </AppShell>
     );
-}
-
-interface DilutedView {
-    rows: {holder: Stakeholder; issued: number; safe: number; options: number; total: number}[];
-    pools: {pool: OptionPool; left: number}[];
-    pool: number;
-    safeTotal: number;
-    total: number;
-    uncapped: unknown[];
 }
 
 function Diluted({d, issued, onHolder, onPool}: {d: DilutedView; issued: number; onHolder: (h: Stakeholder) => void; onPool: (p: OptionPool) => void}) {
