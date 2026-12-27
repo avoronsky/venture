@@ -1,6 +1,8 @@
-# Venture: fundraising pipeline for founders
+# Venture: fundraising and cap table for founders
 
 Venture is a small CRM for running a startup fundraise. It tracks every investor from the first email to the wire, shows how much of the round is committed, tells you who needs a follow-up today, and lets co-founders work on the same pipeline. Owners can also send regular investor updates from their own Gmail and keep a record of each one.
+
+It also keeps the company's equity: the cap table, SAFEs, stock options with a vesting calendar, and a model of what the next round would do to everyone's ownership. Employees and advisors can sign in to see their own option grants.
 
 **Live app:** <https://avoronsky.github.io/venture/>. Sign in with Google. It runs on GitHub Pages, with Supabase for sign-in and the database. It's deployed automatically from `main`.
 
@@ -81,6 +83,7 @@ The rules:
 - Anyone can edit their own comments. The author or an owner can delete a comment.
 - Only owners can delete a round or the organization.
 - Only owners can see and use investor updates, recipient lists and the cap table. Editors and viewers don't see them in the menu.
+- Someone with a signed option grant sees only their own grants, under [My equity](#my-equity), and doesn't need a role. Don't add employees as viewers just for that: a viewer can see the whole pipeline.
 
 All of these rules are enforced in the database with row level security, not only hidden in the interface. A user can never read or change another organization's data, or another user's investor database.
 
@@ -159,17 +162,28 @@ Gmail sending needs some setup in Google Cloud first; see [step 3](#3-set-up-gma
 
 ### Cap table
 
-**Cap table** in the sidebar shows who holds shares in the company. It's only for organization **owners**, and the database enforces that.
+**Cap table** in the sidebar holds the company's equity. It's only for organization **owners**, and the database enforces that. It has five tabs: **Shares**, **SAFEs**, **Options**, **Calendar** and **New round**.
+
+To set it up:
+
+1. On **Shares**, add a share class with its nominal value, then the founders as holders, and record the shares each was issued.
+2. Add the option pool.
+3. On **SAFEs**, add each agreement, or open a committed or closed investor in the pipeline and click **Add SAFE**.
+4. On **Options**, add each person's grant. The person has to be a holder first; include their Google address if they should see it.
+
+The app does the arithmetic. It isn't legal or tax advice, and your signed documents are what counts.
+
+#### Shares
 
 - **Ledger.** You record what happened: shares issued, transferred or cancelled, with the date, an optional price and a note. The cap table is worked out from those entries.
 - **Any date.** Change **As of** to see holdings and ownership on that day.
+- **Issued or fully diluted.** *Fully diluted* adds granted options, the rest of the option pool, and what the outstanding SAFEs would convert into.
 - **Holders** can be founders, investors, employees, advisors or others. You can add an investor that committed or closed from your pipeline. The holder stays if you later delete that round.
-- **Share classes** each have a nominal value, and get their own column once there's more than one.
+- **Share classes** each have a nominal value, and get their own column once there's more than one. A class can't be changed after you add it.
 - **No silent edits.** An entry can't be changed or deleted. **Void** a mistake: it stops counting and stays in the ledger, crossed out. The database refuses anything that would leave a holder with fewer than zero shares on any date.
 - **Export** downloads the table as CSV.
 
-- **Issued or fully diluted.** *Fully diluted* adds granted options, the rest of the option pool, and what the outstanding SAFEs would convert into.
-
+![Fully diluted cap table: founders, SAFE investors, option holders and the rest of the pool](docs/screenshots/cap-table.png)
 
 #### SAFEs
 
@@ -178,7 +192,7 @@ The **SAFEs** tab holds every agreement with its amount, currency, valuation cap
 - **From the pipeline.** Open an investor that committed or closed and click **Add SAFE**. The amount and the round's cap are filled in, and the investor becomes a holder.
 - **Status.** A SAFE is a draft until it has a signing date. It then counts as outstanding until you mark it converted or cancelled. Only drafts can be deleted.
 - **Post-money or pre-money cap.** Post-money is the default: the investor gets amount ÷ cap of everything, including the option pool and all SAFE shares, before new money comes in. With a pre-money cap, the price is the cap ÷ the shares and pool before any SAFE converts.
-- **Estimates only.** The conversion uses caps. It ignores discounts, which depend on the next round's price, and leaves out uncapped SAFEs. Shares are rounded down.
+- **Estimates only.** The conversion uses caps. It ignores discounts, which depend on the next round's price, and leaves out uncapped SAFEs. Shares are rounded down. To include both, [model the round](#modelling-a-new-round).
 - **Converting.** Mark the SAFE converted, and record the new shares in the ledger.
 
 #### Options and vesting
@@ -191,9 +205,27 @@ The **Options** tab holds the option pools and each person's grants.
 - **Pause or accelerate.** A pause moves later vesting dates back by its length. Accelerated options vest at once.
 - **Leaving.** **End vesting** records what the person keeps and until when they can exercise it. The rest returns to the pool.
 - **Exercising.** **Record exercise** issues the shares in the ledger at the exercise price. Void that ledger entry to undo it.
-- **Calendar.** The **Calendar** tab shows every cliff, vesting date, exercise deadline and end of a holding period, by month and as a list, for everyone or one person. **Key dates** leaves out regular vesting. **Export** downloads what's coming up as an `.ics` file for Google Calendar, Apple Calendar or Outlook. It's a copy: export again after changing a grant. Drafts have no dates.
+
+![Option pool and grants](docs/screenshots/options.png)
+
+#### Vesting calendar
+
+The **Calendar** tab shows every cliff, vesting date, exercise deadline and end of a holding period for signed grants. Drafts have no dates.
+
+- **Month and list.** See one month at a time, or what's coming up in order, for everyone or one person. **Key dates** leaves out regular vesting.
+- **Timeline.** How far each grant has vested, with its cliff and today marked.
+- **Export .ics** downloads what's coming up, with the filters you've set, for Google Calendar, Apple Calendar or Outlook. It's a copy: export again after changing a grant.
 - **Filing agreements.** Some countries want option agreements filed with the tax office unless they have a qualified digital signature or are notarized. Set the number of working days on the pool, and how each agreement was signed on the grant. The calendar then shows the due date until you mark the agreement as filed. Working days are Monday to Friday; public holidays aren't taken into account, so the real date can only be later.
-- **My equity.** People with a signed grant can sign in with the Google address on their holder record and see their own grants. They don't need to be a member of the organization, and see nothing else in it. Don't add them as viewers: viewers can see the pipeline.
+
+![Vesting calendar for a month](docs/screenshots/vesting-calendar.png)
+
+![Vesting timeline for each person](docs/screenshots/vesting-timeline.png)
+
+#### My equity
+
+People with a signed grant can sign in with the Google address on their holder record and see their own grants: what's vested, what they can exercise, the terms, and every vesting date. They don't need to be a member of the organization, and see nothing else in it. Drafts and owners' notes aren't shown to them.
+
+![An employee's own view of their option grant](docs/screenshots/my-equity.png)
 
 #### Modelling a new round
 
@@ -203,6 +235,9 @@ The **New round** tab shows what a priced round would do to everyone's ownership
 - **SAFEs.** All of them convert, each at the lower of its cap price and the round price less its discount. Uncapped SAFEs use the discount, or the round price. For a SAFE in another currency, you enter the exchange rate.
 - **Pool.** The top-up comes out of the pre-money valuation, so it dilutes everyone but the new investors. Post-money caps don't count it.
 - **Not included.** Pro-rata rights, MFN clauses, interest, and liquidation preferences. Check the result against the term sheet with your lawyer.
+- **Export** downloads the result as CSV.
+
+![Modelling a new round: ownership today and after](docs/screenshots/new-round.png)
 
 ### Writing the update with Claude
 
@@ -255,7 +290,7 @@ You need a Supabase project, a Google Cloud OAuth client and somewhere to host s
 2. Create the schema in one of these ways:
    - **Automatically.** Set up the migrations workflow ([below](#run-migrations-automatically)), then run **Actions → Apply database migrations → Run workflow**. On a new database it applies every file in `supabase/migrations/` in order.
    - **With the Supabase CLI.** Run `supabase db push --remote=<session pooler connection string>`.
-   - **By hand.** In **SQL Editor**, paste **the contents of** each file in `supabase/migrations/`, oldest first, and run it. The first file, `…_schema.sql`, creates the tables, access rules, triggers and realtime. The later files add investor updates and other changes. If you go this way, record the files you ran before turning on the workflow, as explained below.
+   - **By hand.** In **SQL Editor**, paste **the contents of** each file in `supabase/migrations/`, oldest first, and run it. The first file, `…_schema.sql`, creates the tables, access rules, triggers and realtime. The later files add investor updates, the cap table and other changes. If you go this way, record the files you ran before turning on the workflow, as explained below.
 
 ### 2. Set up Google sign-in
 
@@ -305,7 +340,7 @@ Gmail allows about 2,000 recipients a day from a Workspace account and 500 from 
    - `VITE_BASE_PATH`: only if the app is served from a path other than `/venture/`. For example, use `/` for a custom domain or a repo named `<user>.github.io`.
 3. **Deploy.** Push to `main`, or run **Actions → Build & Deploy → Run workflow**. The app appears at `https://<user>.github.io/<repo>/`.
 
-The workflow runs type checking, lint, tests and the build on every pull request, and deploys on every push to `main`. Changes to Markdown files, `docs/` or `supabase/` alone don't trigger a deploy. The build writes `404.html` as a copy of `index.html` so links straight to a page, such as `/venture/investors/<id>`, work on Pages.
+The workflow runs type checking, lint, tests, the build and the [database tests](#run-it-locally) on every pull request, and deploys on every push to `main`. Changes to Markdown files, `docs/` or `supabase/` alone don't trigger a deploy. The build writes `404.html` as a copy of `index.html` so links straight to a page, such as `/venture/investors/<id>`, work on Pages.
 
 ### Other hosts
 
@@ -376,6 +411,8 @@ npm run build
   - Postgres with row level security.
   - Triggers keep the activity log and the investor database up to date.
   - Functions create organizations and rounds, and run the send steps for investor updates: freeze the draft, list the recipients, record each delivery, and settle the status.
+  - The cap table stores only what happened: ledger entries, SAFE terms and grant terms. Ownership, SAFE conversion and vesting are worked out in the browser from those. The database guards the limits: no negative holdings, no grants beyond the pool, no exercises beyond the grant.
+  - A `my_equity` function returns the signed-in person's own signed grants, matched by email. They have no access to the tables behind it.
   - Realtime updates refresh every teammate's screen when someone changes the pipeline, and show investor update deliveries as they happen.
 - **Gmail:** Google Identity Services gives the browser a short-lived `gmail.send` token. The app builds each message itself (multipart text and HTML, UTF-8) and sends it through the Gmail API's `messages.send`.
 
@@ -383,7 +420,7 @@ npm run build
 src/
   App.tsx                        providers and routes
   index.css                      Tailwind v4 theme (light and dark)
-  components/AppShell.tsx        sidebar: organization switcher, rounds, investor updates (owners), investor database
+  components/AppShell.tsx        sidebar: organization switcher, rounds, investor updates and cap table (owners), my equity, investor database
   components/OwnerOnly.tsx       sends non-owners away from owner-only pages
   components/LegalPage.tsx       layout for the privacy policy and terms
   components/pipeline/           Board, InvestorTable, InvestorSheet, RaiseMeter, FollowUps,
@@ -392,16 +429,21 @@ src/
   components/comments/           CommentTimeline, shared by pipelines and the database
   components/contacts/           ContactsEditor and InvestorLinks, shared by pipelines and the database
   components/updates/            Composer, SentUpdate, EmailFrame (preview and visual editor), PipelinePicker
-  components/equity/             forms for holders, share classes, ledger entries, pools, SAFEs and option grants
+  components/PageTabs.tsx        tabs between the pages of investor updates and of the cap table
+  components/equity/             forms for holders, share classes, ledger entries, pools, SAFEs and option grants;
+                                 GrantFacts (shared with My equity), VestingTimeline
   components/ui/                 shadcn/ui primitives
   hooks/                         useAuth, useOrganizations, useOrg, useRounds, useCurrentRound,
                                  usePipeline (queries, mutations, realtime), useMyInvestors,
-                                 useUpdates (lists, updates, sending), useGmail, useSendRunner
+                                 useUpdates (lists, updates, sending), useGmail, useSendRunner,
+                                 useEquity (cap table, SAFEs, options, my equity)
   lib/                           pure helpers with unit tests: stages and money, comments, contacts, rounds, websites, CSV,
                                  email placeholders, pasted recipients, MIME messages; gmail.ts talks to Google;
-                                 updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details
+                                 updateBuilder.ts is the step-by-step builder (steps, email, carry-over); legal.ts holds the operator details;
+                                 equity.ts, safes.ts, vesting.ts, holdings.ts, calendar.ts and round.ts hold the cap table maths
   pages/                         Auth, Home, Organizations, Pipeline, InvestorDatabase, OrgSettings,
-                                 Updates, UpdatePage, RecipientLists, Privacy, Terms
+                                 Updates, UpdatePage, RecipientLists, CapTable, Safes, Options, VestingCalendar,
+                                 RoundModel, MyEquity, Privacy, Terms
 supabase/tests/                  database tests: access rules, the share ledger, SAFEs and option grants
 supabase/migrations/             the database schema (tables, triggers, access rules, realtime), then any later changes
 docs/screenshots/                images used in this README
@@ -412,7 +454,7 @@ docs/screenshots/                images used in this README
 |--------------|-------|
 | `/auth` | Sign in with Google |
 | `/privacy`, `/terms` | Privacy policy and terms of service. Public, no sign-in needed |
-| `/` | Your last-used organization, or setup for a new user |
+| `/` | Your last-used organization, your option grants if you have no organization, or setup for a new user |
 | `/orgs` | Your organizations, and a form to create a new one |
 | `/o/:orgId` | The last-used round of that organization |
 | `/o/:orgId/r/:roundId` | The pipeline for one round |
@@ -421,11 +463,11 @@ docs/screenshots/                images used in this README
 | `/o/:orgId/updates/:id` | A draft in the composer, or a sent update with who received it |
 | `/o/:orgId/updates/lists`, `/o/:orgId/updates/lists/:id` | Recipient lists for investor updates. `new` opens the create form. The old `/o/:orgId/lists` addresses redirect here |
 | `/o/:orgId/equity` | Cap table and share ledger. Owners only |
+| `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/equity/options` | Option pools and grants. Owners only |
 | `/o/:orgId/equity/calendar` | Vesting calendar. Owners only |
 | `/o/:orgId/equity/round` | Models a new round. Owners only |
 | `/my-equity` | The signed-in user's own signed option grants, in any organization |
-| `/o/:orgId/equity/safes` | SAFEs. Owners only. `?investor=<id>` opens the add form for that pipeline investor |
 | `/o/:orgId/settings` | Organization name, main currency (used by every round), people with access, leave or delete |
 | `/investors`, `/investors/:id` | Your private investor database |
 
