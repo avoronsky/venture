@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {addMonths, exerciseDeadline, grantPosition, heldLongEnoughFrom, poolUse, vestedOn, vestingSchedule} from "./vesting.ts";
+import {addMonths, exerciseDeadline, grantPosition, heldLongEnoughFrom, poolUse, vestedOn, vestingSchedule, vestingSeries} from "./vesting.ts";
 import type {GrantTerms} from "./types.ts";
 
 const grant = (more: Partial<GrantTerms> = {}): GrantTerms => ({
@@ -85,4 +85,27 @@ test("deadlines and the holding period", () => {
     assert.equal(heldLongEnoughFrom(grant(), 0), null);
     assert.equal(heldLongEnoughFrom(grant({signed_on: null}), 36), null);
     assert.equal(grantPosition(grant({expires_on: "2030-06-01"}), [], [], "2030-06-02").status, "lapsed");
+});
+
+test("vestingSeries adds up grants on every day something changes", () => {
+    const g = grant({options: 48, signed_on: "2026-06-01", vesting_start: "2026-01-15"});
+    const late = grant({id: "h", options: 10, signed_on: "2027-01-20", vesting_start: "2027-01-01", vesting_months: 12, cliff_months: 12});
+    const s = vestingSeries([g, late, grant({id: "d", signed_on: null})], [], [exercise(5, "2027-01-25"), exercise(9, "2027-01-26", "x")]);
+    assert.deepEqual(s.slice(0, 4), [
+        {on: "2026-06-01", exercised: 0, vested: 0, unvested: 48},
+        {on: "2027-01-15", exercised: 0, vested: 12, unvested: 36},
+        {on: "2027-01-20", exercised: 0, vested: 12, unvested: 46},
+        {on: "2027-01-25", exercised: 5, vested: 7, unvested: 46},
+    ]);
+    assert.deepEqual(s.at(-1), {on: "2030-01-15", exercised: 5, vested: 53, unvested: 0});
+    assert.deepEqual(vestingSeries([], [], []), []);
+});
+
+test("vestingSeries drops what a leaver gives up, then what they don't exercise in time", () => {
+    const g = grant({ended_on: "2027-02-20", ended_vested: 130, exercise_until: "2027-05-21"});
+    assert.deepEqual(vestingSeries([g], [], [exercise(30, "2027-03-01")]).slice(-3), [
+        {on: "2027-02-20", exercised: 0, vested: 130, unvested: 0},
+        {on: "2027-03-01", exercised: 30, vested: 100, unvested: 0},
+        {on: "2027-05-22", exercised: 30, vested: 0, unvested: 0},
+    ]);
 });

@@ -5,6 +5,7 @@ import {CalendarDays, ChevronLeft, ChevronRight, Download, RefreshCw} from "luci
 import {AppShell} from "@/components/AppShell";
 import {EquityTabs} from "@/components/equity/EquityTabs";
 import {GrantPanel} from "@/components/equity/GrantPanel";
+import {VestingChart} from "@/components/equity/VestingChart";
 import {VestingTimeline} from "@/components/equity/VestingTimeline";
 import {Segmented} from "@/components/updates/EmailFrame";
 import {Button} from "@/components/ui/button";
@@ -46,6 +47,7 @@ export default function VestingCalendar() {
 
     const signed = data?.grants.filter((g) => g.signed_on) ?? [];
     const people = [...new Set(signed.map((g) => g.stakeholder_id))].map((id) => ({id, name: names.get(id) ?? ""})).sort((a, b) => a.name.localeCompare(b.name));
+    const shownGrants = signed.filter((g) => person === EVERYONE || g.stakeholder_id === person);
     const upcoming = events.filter((e) => e.on >= today);
     // An agreement stays due until it's filed, so a missed one doesn't slip out of sight.
     const overdue = events.filter((e) => e.kind === "filing" && e.on < today);
@@ -116,6 +118,8 @@ export default function VestingCalendar() {
                         </section>
                     )}
 
+                    <VestingChart grants={shownGrants} data={data} today={today}/>
+
                     <section aria-labelledby="month" className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-3">
                             <h2 id="month" className="text-lg font-semibold" aria-live="polite">{format(parseISO(`${month}-01`), "MMMM yyyy")}</h2>
@@ -175,7 +179,7 @@ export default function VestingCalendar() {
                         {upcoming.length > more && <div><Button variant="outline" size="sm" onClick={() => setMore(more + 20)}>Show more</Button></div>}
                     </section>
 
-                    <VestingTimeline grants={signed.filter((g) => person === EVERYONE || g.stakeholder_id === person)} data={data} today={today} onOpen={setGrantId}/>
+                    <VestingTimeline grants={shownGrants} data={data} today={today} onOpen={setGrantId}/>
                 </div>
             )}
 
