@@ -119,6 +119,47 @@ export function grantPosition(g: GrantTerms, adjustments: Adjustment[], entries:
     };
 }
 
+export interface VestingPoint {
+    on: string;
+    exercised: number;
+    /** Vested and not exercised, while it still can be. */
+    vested: number;
+    unvested: number;
+}
+
+/**
+ * How all signed grants together stand on every day something changes, in order. Values hold until the
+ * next point. Exercises count from their own date, and future ones aren't guessed.
+ */
+export function vestingSeries(grants: GrantTerms[], adjustments: Adjustment[], entries: Exercise[]): VestingPoint[] {
+    const signed = grants.filter((g) => g.signed_on);
+    const ids = new Set(signed.map((g) => g.id));
+    const days = new Set<string>();
+    for (const g of signed) {
+        days.add(g.signed_on!);
+        for (const e of vestingSchedule(g, adjustments)) if (e.on > g.signed_on!) days.add(e.on);
+        if (g.ended_on) days.add(g.ended_on);
+        const deadline = exerciseDeadline(g);
+        if (deadline) days.add(addDays(deadline, 1));
+    }
+    for (const e of entries) if (e.grant_id && ids.has(e.grant_id) && !e.voided_at) days.add(e.occurred_on);
+
+    const points: VestingPoint[] = [];
+    for (const on of [...days].sort()) {
+        const p = {on, exercised: 0, vested: 0, unvested: 0};
+        for (const g of signed) {
+            const at = grantPosition(g, adjustments, entries, on);
+            if (at.status === "draft") continue;
+            p.exercised += at.exercised;
+            p.vested += at.exercisable;
+            p.unvested += at.unvested;
+        }
+        const last = points.at(-1);
+        if (!last || last.exercised !== p.exercised || last.vested !== p.vested || last.unvested !== p.unvested) points.push(p);
+    }
+    return points;
+}
+
 /** Options a grant takes from its pool, exercised ones included. Drafts reserve theirs. Mirrors equity_check_pool() in the database. */
 export function poolUse(g: GrantTerms, entries: Exercise[], date: string): number {
     const p = grantPosition(g, [], entries, date);

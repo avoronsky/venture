@@ -41,6 +41,9 @@
     --color-highlight-soft: var(--highlight-soft);
     --color-sunken: var(--sunken);
     --color-termsheet: var(--termsheet);
+    --color-vest-exercised: var(--vest-exercised);
+    --color-vest-vested: var(--vest-vested);
+    --color-vest-unvested: var(--vest-unvested);
 
     --font-sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-display: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -79,6 +82,11 @@
     --highlight-foreground: #1d2700;
     --highlight-soft: #eef8cc;
     --termsheet: #8aae22;
+
+    /* Vesting chart: three ordered steps of one green, each at least 2:1 on the card. */
+    --vest-exercised: #3d5000;
+    --vest-vested: #7c9c1f;
+    --vest-unvested: #a9ba76;
 
     --success: #2f7d4f;
     --success-foreground: #ffffff;
@@ -119,6 +127,10 @@
     --highlight-foreground: #1a2300;
     --highlight-soft: #2b3510;
     --termsheet: #a6c94a;
+
+    --vest-exercised: #dcf58a;
+    --vest-vested: #97b838;
+    --vest-unvested: #56691f;
 
     --success: #6bc78f;
     --success-foreground: #131614;

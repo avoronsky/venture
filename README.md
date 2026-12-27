@@ -213,11 +213,12 @@ The **Options** tab holds the option pools and each person's grants.
 The **Calendar** tab shows every cliff, vesting date, exercise deadline and end of a holding period for signed grants. Drafts have no dates.
 
 - **Month and list.** See one month at a time, or what's coming up in order, for everyone or one person. **Key dates** leaves out regular vesting.
+- **Vesting over time.** A chart of exercised options, vested options and options still to vest, from the first grant to the last vesting date. Point at it, or use the arrow keys, for the numbers on a day.
 - **Timeline.** How far each grant has vested, with its cliff and today marked.
 - **Export .ics** downloads what's coming up, with the filters you've set, for Google Calendar, Apple Calendar or Outlook. It's a copy: export again after changing a grant.
 - **Filing agreements.** Some countries want option agreements filed with the tax office unless they have a qualified digital signature or are notarized. Set the number of working days on the pool, and how each agreement was signed on the grant. The calendar then shows the due date until you mark the agreement as filed. Working days are Monday to Friday; public holidays aren't taken into account, so the real date can only be later.
 
-![Vesting calendar for a month](docs/screenshots/vesting-calendar.png)
+![Vesting over time, and the calendar for a month](docs/screenshots/vesting-calendar.png)
 
 ![Vesting timeline for each person](docs/screenshots/vesting-timeline.png)
 
