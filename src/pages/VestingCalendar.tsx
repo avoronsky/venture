@@ -118,7 +118,7 @@ export default function VestingCalendar() {
                         </section>
                     )}
 
-                    <VestingChart grants={shownGrants} data={data} today={today}/>
+                    <VestingChart grants={shownGrants} adjustments={data.adjustments} exercises={data.entries} today={today}/>
 
                     <section aria-labelledby="month" className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-3">
