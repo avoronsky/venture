@@ -224,7 +224,7 @@ The **Calendar** tab shows every cliff, vesting date, exercise deadline and end 
 
 #### My equity
 
-People with a signed grant can sign in with the Google address on their holder record and see their own grants: what's vested, what they can exercise, the terms, and every vesting date. They don't need to be a member of the organization, and see nothing else in it. Drafts and owners' notes aren't shown to them.
+People with a signed grant can sign in with the Google address on their holder record and see their own grants: what's vested, what they can exercise, the terms, every vesting date, and a chart of their vesting over time. They don't need to be a member of the organization, and see nothing else in it. Drafts and owners' notes aren't shown to them.
 
 ![An employee's own view of their option grant](docs/screenshots/my-equity.png)
 

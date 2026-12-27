@@ -1,9 +1,9 @@
-import {type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState} from "react";
+import {type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState} from "react";
 import {format, parseISO} from "date-fns";
-import type {EquityData} from "@/hooks/useEquity";
 import {formatShares} from "@/lib/equity";
 import {addDays, type VestingPoint, vestingSeries} from "@/lib/vesting";
-import type {OptionGrant} from "@/lib/types";
+import {cn} from "@/lib/utils";
+import type {MyGrant} from "@/lib/types";
 
 // Bottom to top, in the order an option goes through them.
 const PARTS = [
@@ -24,8 +24,14 @@ function ticks(max: number): number[] {
     return Array.from({length: Math.ceil(max / step) + 1}, (_, i) => i * step);
 }
 
-/** Options exercised, vested and still to vest over time, for all given grants together. */
-export function VestingChart({grants, data, today}: {grants: OptionGrant[]; data: EquityData; today: string}) {
+/**
+ * Options exercised, vested and still to vest over time, for all given grants together.
+ * `own` is for the person's own grant, inside its card: no frame, and worded for them.
+ */
+export function VestingChart({grants, adjustments, exercises, today, own}: {
+    grants: MyGrant["grant"][]; adjustments: MyGrant["adjustments"]; exercises: MyGrant["exercises"]; today: string; own?: boolean;
+}) {
+    const title = useId();
     const box = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(0);
     const [active, setActive] = useState<string | null>(null);
@@ -36,7 +42,7 @@ export function VestingChart({grants, data, today}: {grants: OptionGrant[]; data
         return () => watch.disconnect();
     }, []);
 
-    const points = useMemo(() => vestingSeries(grants, data.adjustments, data.entries), [grants, data.adjustments, data.entries]);
+    const points = useMemo(() => vestingSeries(grants, adjustments, exercises), [grants, adjustments, exercises]);
     if (!points.length) return null;
 
     const at = (day: string) => points.filter((p) => p.on <= day).at(-1) ?? NOTHING;
@@ -82,9 +88,9 @@ export function VestingChart({grants, data, today}: {grants: OptionGrant[]; data
     const rows = [...new Set([...yearEnds, today])].sort();
 
     return (
-        <section aria-labelledby="chart" className="flex flex-col gap-3">
-            <h2 id="chart" className="text-lg font-semibold">Vesting over time</h2>
-            <div className="flex flex-col gap-4 rounded-lg border bg-card p-5">
+        <section aria-labelledby={title} className="flex flex-col gap-3">
+            {own ? <h3 id={title} className="font-semibold">Vesting over time</h3> : <h2 id={title} className="text-lg font-semibold">Vesting over time</h2>}
+            <div className={cn("flex flex-col gap-4", !own && "rounded-lg border bg-card p-5")}>
                 <ul className="flex flex-wrap gap-x-8 gap-y-3" aria-label="Legend, with today's numbers">
                     {PARTS.map((p) => (
                         <li key={p.key}>
@@ -145,7 +151,7 @@ export function VestingChart({grants, data, today}: {grants: OptionGrant[]; data
                         </tbody>
                     </table>
                 </details>
-                <p className="text-xs text-muted-foreground">Later dates assume everyone stays and nobody exercises more options.</p>
+                <p className="text-xs text-muted-foreground">{own ? "Later dates assume you stay and don't exercise more options." : "Later dates assume everyone stays and nobody exercises more options."}</p>
             </div>
         </section>
     );

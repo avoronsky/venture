@@ -1,6 +1,7 @@
 import {Award, RefreshCw} from "lucide-react";
 import {AppShell} from "@/components/AppShell";
 import {GrantFacts} from "@/components/equity/GrantFacts";
+import {VestingChart} from "@/components/equity/VestingChart";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {useAuth} from "@/hooks/useAuth";
@@ -32,6 +33,7 @@ export default function MyEquity() {
                         <section key={m.grant.id} aria-label={`${m.org_name}, signed ${m.grant.signed_on}`} className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-8">
                             <h2 className="text-xl font-bold tracking-[-0.02em]">{m.org_name}</h2>
                             <GrantFacts {...m} today={today}/>
+                            <VestingChart own grants={[m.grant]} adjustments={m.adjustments} exercises={m.exercises} today={today}/>
                         </section>
                     ))}
                 </div>
